@@ -1,0 +1,39 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Persists authentication tokens, onboarding completion, and active role mode.
+class TokenStorage {
+  TokenStorage(this._prefs);
+
+  static const _accessTokenKey = 'dekatin_access_token';
+  static const _refreshTokenKey = 'dekatin_refresh_token';
+  static const _onboardingKey = 'dekatin_onboarding_done';
+  static const _activeModeKey = 'dekatin_active_mode';
+
+  final SharedPreferences _prefs;
+
+  String? get accessToken => _prefs.getString(_accessTokenKey);
+  String? get refreshToken => _prefs.getString(_refreshTokenKey);
+  bool get onboardingCompleted => _prefs.getBool(_onboardingKey) ?? false;
+  String get activeMode => _prefs.getString(_activeModeKey) ?? 'customer';
+
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    await _prefs.setString(_accessTokenKey, accessToken);
+    await _prefs.setString(_refreshTokenKey, refreshToken);
+  }
+
+  Future<void> clearTokens() async {
+    await _prefs.remove(_accessTokenKey);
+    await _prefs.remove(_refreshTokenKey);
+  }
+
+  Future<void> setOnboardingCompleted(bool value) async {
+    await _prefs.setBool(_onboardingKey, value);
+  }
+
+  Future<void> setActiveMode(String mode) async {
+    await _prefs.setString(_activeModeKey, mode);
+  }
+}

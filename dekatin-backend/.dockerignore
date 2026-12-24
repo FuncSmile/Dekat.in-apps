@@ -1,0 +1,8 @@
+target/
+.env
+uploads/
+*.log
+.git/
+deploy/
+scripts/
+README.md

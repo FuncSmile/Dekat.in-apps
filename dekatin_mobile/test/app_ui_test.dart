@@ -1,0 +1,204 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:dekatin_mobile/app.dart';
+import 'package:dekatin_mobile/core/network/token_storage.dart';
+import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/features/auth/login_screen.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
+import 'package:dekatin_mobile/features/auth/register_screen.dart';
+import 'package:dekatin_mobile/features/customer/customer_shell.dart';
+import 'package:dekatin_mobile/features/vendor/vendor_shell.dart';
+import 'package:dekatin_mobile/providers/core_providers.dart';
+
+Future<TokenStorage> _fakeStorage() async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  return TokenStorage(prefs);
+}
+
+void main() {
+  testWidgets('Onboarding displays 3 PRD slides and advances', (tester) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+
+    expect(find.text('Temukan Pedagang di Sekitar'), findsOneWidget);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lihat Lokasi Secara Real-Time'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Minta Tunggu di Sini'), findsOneWidget);
+    expect(find.text('Mulai Sekarang'), findsOneWidget);
+  });
+
+  testWidgets('Login validates empty inputs', (tester) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(theme: AppTheme.light(), home: const LoginScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('Masuk'));
+    await tester.pump();
+    expect(find.text('Email wajib diisi'), findsOneWidget);
+    expect(find.text('Password wajib diisi'), findsOneWidget);
+  });
+
+  testWidgets('Register validates mismatched password confirmation', (
+    tester,
+  ) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Budi Santoso');
+    await tester.enterText(fields.at(1), 'budi@example.com');
+    await tester.enterText(fields.at(3), 'Password123!');
+    await tester.enterText(fields.at(4), 'Different123!');
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pump();
+    expect(find.text('Konfirmasi password tidak cocok'), findsOneWidget);
+  });
+
+  testWidgets('Customer and Vendor shells show all 5 PRD tabs', (tester) async {
+    final customerRouter = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => CustomerShell(navigationShell: shell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/home', builder: (_, _) => const Text('H')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/map', builder: (_, _) => const Text('M')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/fav', builder: (_, _) => const Text('F')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/act', builder: (_, _) => const Text('A')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/prof', builder: (_, _) => const Text('P')),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: AppTheme.light(),
+        routerConfig: customerRouter,
+      ),
+    );
+    for (final label in ['Beranda', 'Peta', 'Favorit', 'Aktivitas', 'Profil']) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    final vendorRouter = GoRouter(
+      initialLocation: '/dash',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => VendorShell(navigationShell: shell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/dash', builder: (_, _) => const Text('D')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/loc', builder: (_, _) => const Text('L')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/req', builder: (_, _) => const Text('R')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/sch', builder: (_, _) => const Text('S')),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(path: '/vprof', builder: (_, _) => const Text('VP')),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: vendorRouter),
+    );
+    for (final label in [
+      'Dashboard',
+      'Lokasi',
+      'Permintaan',
+      'Jadwal',
+      'Profil',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('Navigating from Login to Register works and stays open', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'dekatin_onboarding_done': true});
+    final prefs = await SharedPreferences.getInstance();
+    final storage = TokenStorage(prefs);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: const DekatinApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk ke Dekat.in'), findsOneWidget);
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buat Akun Dekat.in'), findsOneWidget);
+  });
+}

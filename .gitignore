@@ -1,0 +1,87 @@
+# =========================
+# Secrets & environment
+# =========================
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# =========================
+# Rust / Cargo (dekatin-backend)
+# =========================
+target/
+**/*.rs.bk
+uploads/
+*.log
+
+# =========================
+# Node.js / Next.js (dekatin-admin)
+# =========================
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# =========================
+# Flutter / Dart (dekatin_mobile)
+# =========================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+**/android/.gradle/
+**/android/local.properties
+**/android/captures/
+**/android/.cxx/
+**/android/key.properties
+**/android/gradlew
+**/android/gradlew.bat
+**/android/gradle/wrapper/gradle-wrapper.jar
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/DerivedData/
+**/ios/xcuserdata/
+**/ios/Runner/GeneratedPluginRegistrant.*
+*.class
+*.iml
+.swp
+
+# =========================
+# IDE / OS
+# =========================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+.history
+.atom/

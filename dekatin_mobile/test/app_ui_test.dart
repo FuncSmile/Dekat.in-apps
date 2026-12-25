@@ -8,6 +8,7 @@ import 'package:dekatin_mobile/app.dart';
 import 'package:dekatin_mobile/core/network/token_storage.dart';
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
 import 'package:dekatin_mobile/features/auth/register_screen.dart';
 import 'package:dekatin_mobile/features/customer/customer_shell.dart';
@@ -33,23 +34,27 @@ void main() {
       ),
     );
 
-    expect(find.text('Temukan pedagang di sekitar Anda.'), findsOneWidget);
+    expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
     expect(find.text('RADAR KELILING'), findsOneWidget);
     expect(find.text('Geser untuk lanjut'), findsOneWidget);
+    expect(find.byType(OnboardingRadarMap), findsOneWidget);
 
     await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
     await tester.pumpAndSettle();
     expect(
-      find.text('Lihat lokasi pedagang langsung di peta.'),
+      find.text('Pantau lokasinya langsung di peta.'),
       findsOneWidget,
     );
     expect(find.text('POSISI REAL-TIME'), findsOneWidget);
+    expect(find.byType(OnboardingRadarMap), findsNothing);
 
     await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
     await tester.pumpAndSettle();
     expect(find.text('Minta pedagang tunggu di titik temu.'), findsOneWidget);
     expect(find.text('TUNGGU DI SINI'), findsOneWidget);
     expect(find.text('Mulai Cari Pedagang'), findsOneWidget);
+    expect(find.text('Permintaan tunggu'), findsOneWidget);
+    expect(find.text('Pedagang bersedia menunggu'), findsOneWidget);
   });
 
   testWidgets('Login validates empty inputs', (tester) async {

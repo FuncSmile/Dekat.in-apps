@@ -33,15 +33,23 @@ void main() {
       ),
     );
 
-    expect(find.text('Temukan Pedagang di Sekitar'), findsOneWidget);
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lihat Lokasi Secara Real-Time'), findsOneWidget);
+    expect(find.text('Temukan pedagang di sekitar Anda.'), findsOneWidget);
+    expect(find.text('RADAR KELILING'), findsOneWidget);
+    expect(find.text('Geser untuk lanjut'), findsOneWidget);
 
-    await tester.tap(find.text('Lanjut'));
+    await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Minta Tunggu di Sini'), findsOneWidget);
-    expect(find.text('Mulai Sekarang'), findsOneWidget);
+    expect(
+      find.text('Lihat lokasi pedagang langsung di peta.'),
+      findsOneWidget,
+    );
+    expect(find.text('POSISI REAL-TIME'), findsOneWidget);
+
+    await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Minta pedagang tunggu di titik temu.'), findsOneWidget);
+    expect(find.text('TUNGGU DI SINI'), findsOneWidget);
+    expect(find.text('Mulai Cari Pedagang'), findsOneWidget);
   });
 
   testWidgets('Login validates empty inputs', (tester) async {
@@ -121,10 +129,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      MaterialApp.router(
-        theme: AppTheme.light(),
-        routerConfig: customerRouter,
-      ),
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: customerRouter),
     );
     for (final label in ['Beranda', 'Peta', 'Favorit', 'Aktivitas', 'Profil']) {
       expect(find.text(label), findsOneWidget);

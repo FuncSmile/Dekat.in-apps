@@ -1,50 +1,44 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dekatin_mobile/core/widgets/workspace_nav_shell.dart';
+
 /// 5-tab Customer bottom navigation matching PRD Section 4.2.
 class CustomerShell extends StatelessWidget {
   const CustomerShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
+  static const _items = <WorkspaceNavItem>[
+    WorkspaceNavItem(
+      label: 'Beranda',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    WorkspaceNavItem(
+      label: 'Peta',
+      icon: Icons.map_outlined,
+      selectedIcon: Icons.map_rounded,
+    ),
+    WorkspaceNavItem(
+      label: 'Favorit',
+      icon: Icons.favorite_outline_rounded,
+      selectedIcon: Icons.favorite_rounded,
+    ),
+    WorkspaceNavItem(
+      label: 'Aktivitas',
+      icon: Icons.history_rounded,
+      selectedIcon: Icons.history_rounded,
+    ),
+    WorkspaceNavItem(
+      label: 'Profil',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
-        ),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map_rounded),
-            label: 'Peta',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_outline),
-            selectedIcon: Icon(Icons.favorite_rounded),
-            label: 'Favorit',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_rounded),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: 'Aktivitas',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
-        ],
-      ),
-    );
+    return WorkspaceNavShell(navigationShell: navigationShell, items: _items);
   }
 }

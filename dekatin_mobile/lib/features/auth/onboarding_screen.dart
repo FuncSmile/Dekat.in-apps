@@ -555,6 +555,12 @@ class _OnboardingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = dark ? AppTheme.onPrimary : AppTheme.primary;
+    const logo = Image(
+      image: AssetImage('assets/images/onboarding/dekatin_logo.png'),
+      height: 40,
+      fit: BoxFit.contain,
+      semanticLabel: 'Dekat.in',
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -565,22 +571,17 @@ class _OnboardingHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: dark ? AppTheme.onPrimary : AppTheme.primary,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.radar_rounded,
-              size: 20,
-              color: dark ? AppTheme.primary : AppTheme.onPrimary,
-            ),
-          ),
-          const SizedBox(width: AppTheme.gutterSm),
-          Text('Dekat.in', style: AppTheme.headlineMedium(color: ink)),
+          if (dark)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.warmBand,
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              ),
+              child: logo,
+            )
+          else
+            logo,
           const Spacer(),
           TextButton(
             onPressed: onSkip,

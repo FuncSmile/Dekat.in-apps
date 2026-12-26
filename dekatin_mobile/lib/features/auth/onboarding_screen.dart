@@ -722,18 +722,18 @@ class _SlideImageCard extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final double naturalHeight = switch (slide.frame) {
-          _SlideFrame.radar => width / 1.22,
-          _SlideFrame.arch => width / 1.24,
-          _SlideFrame.plaque => width / 1.44,
+          _SlideFrame.radar => width / 1.38,
+          _SlideFrame.arch => width / 1.40,
+          _SlideFrame.plaque => width / 1.62,
         };
         final ratioCap = switch (slide.frame) {
-          _SlideFrame.radar => 0.33,
-          _SlideFrame.arch => 0.33,
-          _SlideFrame.plaque => 0.30,
+          _SlideFrame.radar => 0.27,
+          _SlideFrame.arch => 0.27,
+          _SlideFrame.plaque => 0.24,
         };
-        final maxHeight = math.max(150.0, screen.height * ratioCap);
+        final maxHeight = math.max(140.0, screen.height * ratioCap);
         final height = naturalHeight
-            .clamp(150.0, math.min(300.0, maxHeight))
+            .clamp(140.0, math.min(260.0, maxHeight))
             .toDouble();
 
         return switch (slide.frame) {

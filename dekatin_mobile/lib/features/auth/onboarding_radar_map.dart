@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_theme.dart';
 
 /// Animated neighborhood radar map for the first onboarding slide.
 ///
@@ -59,9 +59,7 @@ class _OnboardingRadarMapState extends State<OnboardingRadarMap>
   Widget build(BuildContext context) {
     return Semantics(
       image: true,
-      label:
-          widget.semanticLabel ??
-          'Peta radar animasi dengan gerobak bakso berkeliling di sekitar rumah',
+      label: widget.semanticLabel ?? 'Peta radar animasi dengan gerobak bakso berkeliling di sekitar rumah',
       child: RepaintBoundary(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -180,7 +178,7 @@ class _MapBasePainter extends CustomPainter {
 
     // Subtle road center marks on the two widest avenues.
     final roadMark = Paint()
-      ..color = AppTheme.outlineVariant.withValues(alpha: 0.35)
+      ..color = OnboardingTheme.outlineVariant.withValues(alpha: 0.35)
       ..strokeWidth = 1.1
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -207,7 +205,7 @@ class _MapBasePainter extends CustomPainter {
 
     final radius = math.min(w, h) * 0.045;
     final border = Paint()
-      ..color = AppTheme.outlineVariant.withValues(alpha: 0.40)
+      ..color = OnboardingTheme.outlineVariant.withValues(alpha: 0.40)
       ..strokeWidth = 0.8
       ..style = PaintingStyle.stroke;
 
@@ -235,83 +233,39 @@ class _MapBasePainter extends CustomPainter {
 
     // Row 1
     block(0.035, 0.055, 0.250, 0.250, _sage, park: true);
-    block(
-      0.330,
-      0.055,
-      0.545,
-      0.250,
-      _paper,
-      buildings: true,
-      tint: 0.16,
-    );
+    block(0.330, 0.055, 0.545, 0.250, _paper, buildings: true, tint: 0.16);
     block(0.625, 0.055, 0.830, 0.250, _clay, buildings: true, tint: 0.20);
     block(0.905, 0.055, 1.000, 0.250, _stone, buildings: true, tint: 0.14);
 
     // Row 2
-    block(
-      0.035,
-      0.330,
-      0.250,
-      0.510,
-      _paper,
-      buildings: true,
-      tint: 0.15,
-    );
+    block(0.035, 0.330, 0.250, 0.510, _paper, buildings: true, tint: 0.15);
     block(0.330, 0.330, 0.545, 0.510, _sage, park: true);
-    block(0.625, 0.330, 0.830, 0.510, _clay, park: false, buildings: true, tint: 0.18);
     block(
-      0.905,
+      0.625,
       0.330,
-      1.000,
+      0.830,
       0.510,
-      _paper,
+      _clay,
+      park: false,
       buildings: true,
-      tint: 0.13,
+      tint: 0.18,
     );
+    block(0.905, 0.330, 1.000, 0.510, _paper, buildings: true, tint: 0.13);
 
     // Row 3
     block(0.035, 0.590, 0.250, 0.760, _stone, buildings: true, tint: 0.13);
-    block(
-      0.330,
-      0.590,
-      0.545,
-      0.760,
-      _paper,
-      buildings: true,
-      tint: 0.15,
-    );
-    block(
-      0.625,
-      0.590,
-      0.830,
-      0.760,
-      _sage,
-      buildings: true,
-      tint: 0.12,
-    );
+    block(0.330, 0.590, 0.545, 0.760, _paper, buildings: true, tint: 0.15);
+    block(0.625, 0.590, 0.830, 0.760, _sage, buildings: true, tint: 0.12);
     block(0.905, 0.590, 1.000, 0.760, _sage, park: true);
 
     // Row 4 (bleeds past the bottom edge)
-    block(
-      0.035,
-      0.840,
-      0.250,
-      1.000,
-      _paper,
-      buildings: true,
-      tint: 0.14,
-    );
+    block(0.035, 0.840, 0.250, 1.000, _paper, buildings: true, tint: 0.14);
     block(0.330, 0.840, 0.545, 1.000, _clay, buildings: true, tint: 0.16);
     block(0.625, 0.840, 0.830, 1.000, _stone, buildings: true, tint: 0.12);
     block(0.905, 0.840, 1.000, 1.000, _clay, buildings: true, tint: 0.14);
   }
 
-  void _drawBuildings(
-    Canvas canvas,
-    Rect rect,
-    double radius,
-    double tint,
-  ) {
+  void _drawBuildings(Canvas canvas, Rect rect, double radius, double tint) {
     final inset = rect.width * 0.16;
     final inner = rect.deflate(inset);
     if (inner.width <= 2 || inner.height <= 2) return;
@@ -320,9 +274,9 @@ class _MapBasePainter extends CustomPainter {
     final cellW = (inner.width - gap) / 2;
     final cellH = (inner.height - gap) / 2;
     final fill = Paint()
-      ..color = AppTheme.surfaceContainerLowest.withValues(alpha: 0.50);
+      ..color = OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.50);
     final line = Paint()
-      ..color = AppTheme.outlineVariant.withValues(alpha: tint)
+      ..color = OnboardingTheme.outlineVariant.withValues(alpha: tint)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     final radiusSmall = Radius.circular(radius * 0.55);
@@ -344,9 +298,10 @@ class _MapBasePainter extends CustomPainter {
 
   void _drawPark(Canvas canvas, Rect rect, double radius) {
     final treeLight = Paint()..color = _sageDeep.withValues(alpha: 0.75);
-    final treeDark = Paint()..color = AppTheme.primary.withValues(alpha: 0.28);
+    final treeDark = Paint()
+      ..color = OnboardingTheme.primary.withValues(alpha: 0.28);
     final path = Paint()
-      ..color = AppTheme.surfaceContainerLowest.withValues(alpha: 0.70)
+      ..color = OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.70)
       ..strokeWidth = math.max(2.0, rect.shortestSide * 0.055)
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -384,7 +339,10 @@ class _MapBasePainter extends CustomPainter {
       canvas.drawCircle(
         center.translate(-r * 0.25, -r * 0.25),
         r * 0.35,
-        Paint()..color = AppTheme.surfaceContainerLowest.withValues(alpha: 0.3),
+        Paint()
+          ..color = OnboardingTheme.surfaceContainerLowest.withValues(
+            alpha: 0.3,
+          ),
       );
     }
   }
@@ -403,11 +361,7 @@ class _MapBasePainter extends CustomPainter {
     var cursor = 0.0;
     while (cursor < total) {
       final end = math.min(cursor + dashLength, total);
-      canvas.drawLine(
-        from + direction * cursor,
-        from + direction * end,
-        paint,
-      );
+      canvas.drawLine(from + direction * cursor, from + direction * end, paint);
       cursor += dashLength + gap;
     }
   }
@@ -437,7 +391,7 @@ class _MapMotionPainter extends CustomPainter {
     canvas.drawPath(
       route,
       Paint()
-        ..color = AppTheme.surfaceContainerLowest.withValues(alpha: 0.72)
+        ..color = OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.72)
         ..strokeWidth = 5.0
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
@@ -446,7 +400,7 @@ class _MapMotionPainter extends CustomPainter {
 
     // Flowing terracotta dashed route.
     final dashPaint = Paint()
-      ..color = AppTheme.accent.withValues(alpha: 0.92)
+      ..color = OnboardingTheme.accent.withValues(alpha: 0.92)
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -474,13 +428,13 @@ class _MapMotionPainter extends CustomPainter {
       canvas.drawCircle(
         cartCenter,
         radius,
-        Paint()..color = AppTheme.accent.withValues(alpha: alpha * 0.10),
+        Paint()..color = OnboardingTheme.accent.withValues(alpha: alpha * 0.10),
       );
       canvas.drawCircle(
         cartCenter,
         radius,
         Paint()
-          ..color = AppTheme.accent.withValues(alpha: alpha * 0.55)
+          ..color = OnboardingTheme.accent.withValues(alpha: alpha * 0.55)
           ..strokeWidth = 1.3
           ..style = PaintingStyle.stroke,
       );
@@ -508,9 +462,9 @@ class _MovingCartMarker extends StatelessWidget {
         height: 46,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: AppTheme.warmBand,
+          color: OnboardingTheme.warmBand,
           shape: BoxShape.circle,
-          border: Border.all(color: AppTheme.accent, width: 1.6),
+          border: Border.all(color: OnboardingTheme.accent, width: 1.6),
           boxShadow: const [
             BoxShadow(
               color: Color(0x2E012D1D),
@@ -528,7 +482,7 @@ class _MovingCartMarker extends StatelessWidget {
             errorBuilder: (_, _, _) => const Icon(
               Icons.storefront_rounded,
               size: 24,
-              color: AppTheme.accent,
+              color: OnboardingTheme.accent,
             ),
           ),
         ),
@@ -564,7 +518,10 @@ class _HomeDestinationPin extends StatelessWidget {
                   height: 32,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.primary, width: 1.5),
+                    border: Border.all(
+                      color: OnboardingTheme.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -573,10 +530,10 @@ class _HomeDestinationPin extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: AppTheme.primary,
+                color: OnboardingTheme.primary,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppTheme.surfaceContainerLowest,
+                  color: OnboardingTheme.surfaceContainerLowest,
                   width: 2,
                 ),
                 boxShadow: const [
@@ -590,7 +547,7 @@ class _HomeDestinationPin extends StatelessWidget {
               child: const Icon(
                 Icons.home_rounded,
                 size: 15,
-                color: AppTheme.onPrimary,
+                color: OnboardingTheme.onPrimary,
               ),
             ),
           ],
@@ -612,10 +569,10 @@ class _RadarStatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLowest.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        color: OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
         border: Border.all(
-          color: AppTheme.outlineVariant.withValues(alpha: 0.65),
+          color: OnboardingTheme.outlineVariant.withValues(alpha: 0.65),
         ),
         boxShadow: const [
           BoxShadow(
@@ -634,7 +591,7 @@ class _RadarStatusChip extends StatelessWidget {
               width: 7,
               height: 7,
               decoration: const BoxDecoration(
-                color: AppTheme.accent,
+                color: OnboardingTheme.accent,
                 shape: BoxShape.circle,
               ),
             ),
@@ -642,11 +599,8 @@ class _RadarStatusChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             'Radar aktif',
-            style: AppTheme.labelSmall(color: AppTheme.primary).copyWith(
-              fontSize: 10,
-              letterSpacing: 0.2,
-              height: 1.1,
-            ),
+            style: OnboardingTheme.labelSmall(color: OnboardingTheme.primary)
+                .copyWith(fontSize: 10, letterSpacing: 0.2, height: 1.1),
           ),
         ],
       ),

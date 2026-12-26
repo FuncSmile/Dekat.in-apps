@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_theme.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_meeting_point_overlay.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
@@ -57,14 +57,14 @@ const _slides = [
     badge: 'RADAR KELILING',
     title: 'Temukan pedagang di sekitarmu.',
     body: 'Intip tukang sayur, bakso, tahu bulat, sampai roti hangat yang lagi keliling dekat rumah.',
-    badgeBackground: AppTheme.secondaryContainer,
-    badgeForeground: AppTheme.onSecondaryContainer,
-    cardBackground: AppTheme.warmBand,
-    cardBorder: AppTheme.outlineVariant,
-    titleColor: AppTheme.primary,
-    bodyColor: AppTheme.onSurfaceVariant,
-    background: AppTheme.surface,
-    waveColor: AppTheme.warmBand,
+    badgeBackground: OnboardingTheme.secondaryContainer,
+    badgeForeground: OnboardingTheme.onSecondaryContainer,
+    cardBackground: OnboardingTheme.warmBand,
+    cardBorder: OnboardingTheme.outlineVariant,
+    titleColor: OnboardingTheme.primary,
+    bodyColor: OnboardingTheme.onSurfaceVariant,
+    background: OnboardingTheme.surface,
+    waveColor: OnboardingTheme.warmBand,
     dark: false,
   ),
   _OnboardingSlide(
@@ -74,14 +74,14 @@ const _slides = [
     badge: 'POSISI REAL-TIME',
     title: 'Pantau lokasinya langsung di peta.',
     body: 'Lihat posisi GPS terbaru, jarak, kategori dagangan, dan jadwal kelilingnya tanpa perlu menebak arah.',
-    badgeBackground: AppTheme.accentContainer,
-    badgeForeground: AppTheme.onAccentContainer,
-    cardBackground: AppTheme.warmBand,
-    cardBorder: AppTheme.outlineVariant,
-    titleColor: AppTheme.primary,
-    bodyColor: AppTheme.onSurfaceVariant,
-    background: AppTheme.warmBand,
-    waveColor: AppTheme.primary,
+    badgeBackground: OnboardingTheme.accentContainer,
+    badgeForeground: OnboardingTheme.onAccentContainer,
+    cardBackground: OnboardingTheme.warmBand,
+    cardBorder: OnboardingTheme.outlineVariant,
+    titleColor: OnboardingTheme.primary,
+    bodyColor: OnboardingTheme.onSurfaceVariant,
+    background: OnboardingTheme.warmBand,
+    waveColor: OnboardingTheme.primary,
     dark: false,
   ),
   _OnboardingSlide(
@@ -91,14 +91,14 @@ const _slides = [
     badge: 'TUNGGU DI SINI',
     title: 'Minta pedagang tunggu di titik temu.',
     body: 'Kirim permintaan singkat dan catatan, biar pedagang favoritmu nggak keburu lewat sebelum kamu keluar rumah.',
-    badgeBackground: AppTheme.accent,
-    badgeForeground: AppTheme.onAccent,
-    cardBackground: AppTheme.warmBand,
-    cardBorder: AppTheme.warmBand,
-    titleColor: AppTheme.onPrimary,
-    bodyColor: AppTheme.onPrimaryContainer,
-    background: AppTheme.primary,
-    waveColor: AppTheme.warmBand,
+    badgeBackground: OnboardingTheme.accent,
+    badgeForeground: OnboardingTheme.onAccent,
+    cardBackground: OnboardingTheme.warmBand,
+    cardBorder: OnboardingTheme.warmBand,
+    titleColor: OnboardingTheme.onPrimary,
+    bodyColor: OnboardingTheme.onPrimaryContainer,
+    background: OnboardingTheme.primary,
+    waveColor: OnboardingTheme.warmBand,
     dark: true,
   ),
 ];
@@ -361,7 +361,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         value: displayed.dark
             ? SystemUiOverlayStyle.light.copyWith(
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: AppTheme.primary,
+                systemNavigationBarColor: OnboardingTheme.primary,
               )
             : SystemUiOverlayStyle.dark.copyWith(
                 statusBarColor: Colors.transparent,
@@ -501,8 +501,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.pageMargin,
-                      vertical: AppTheme.gutterLg,
+                      horizontal: OnboardingTheme.pageMargin,
+                      vertical: OnboardingTheme.gutterLg,
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -554,7 +554,7 @@ class _OnboardingHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = dark ? AppTheme.onPrimary : AppTheme.primary;
+    final ink = dark ? OnboardingTheme.onPrimary : OnboardingTheme.primary;
     const logo = Image(
       image: AssetImage('assets/images/onboarding/dekatin_logo.png'),
       height: 40,
@@ -564,10 +564,10 @@ class _OnboardingHeader extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppTheme.pageMargin,
-        AppTheme.gutterXl,
-        AppTheme.pageMargin,
-        AppTheme.gutterMd,
+        OnboardingTheme.pageMargin,
+        OnboardingTheme.gutterXl,
+        OnboardingTheme.pageMargin,
+        OnboardingTheme.gutterMd,
       ),
       child: Row(
         children: [
@@ -575,8 +575,8 @@ class _OnboardingHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.warmBand,
-                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                color: OnboardingTheme.warmBand,
+                borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
               ),
               child: logo,
             )
@@ -589,11 +589,11 @@ class _OnboardingHeader extends StatelessWidget {
               foregroundColor: ink,
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.gutterMd,
-                vertical: AppTheme.gutterXs,
+                horizontal: OnboardingTheme.gutterMd,
+                vertical: OnboardingTheme.gutterXs,
               ),
               shape: const StadiumBorder(),
-              textStyle: AppTheme.labelLarge(color: ink),
+              textStyle: OnboardingTheme.labelLarge(color: ink),
               tapTargetSize: MaterialTapTargetSize.padded,
             ),
             child: const Text('Lewati'),
@@ -628,17 +628,20 @@ class _SlideContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final compact = screen.height < 700 || screen.width < 360;
-    final titleStyle = AppTheme.displayLargeMobile(color: slide.titleColor)
-        .copyWith(
+    final titleStyle =
+        OnboardingTheme.displayLargeMobile(color: slide.titleColor).copyWith(
           fontSize: compact ? 26 : 30,
           height: compact ? 32 / 26 : 36 / 30,
         );
-    final bodyStyle = AppTheme.bodyLarge(color: slide.bodyColor).copyWith(
-      fontSize: compact ? 15 : 16,
-      height: compact ? 23 / 15 : 24 / 16,
-    );
-    final imageGap = compact ? AppTheme.gutterLg : AppTheme.gutterXl;
-    final textGap = compact ? 10.0 : AppTheme.gutterMd;
+    final bodyStyle = OnboardingTheme.bodyLarge(color: slide.bodyColor)
+        .copyWith(
+          fontSize: compact ? 15 : 16,
+          height: compact ? 23 / 15 : 24 / 16,
+        );
+    final imageGap = compact
+        ? OnboardingTheme.gutterLg
+        : OnboardingTheme.gutterXl;
+    final textGap = compact ? 10.0 : OnboardingTheme.gutterMd;
 
     return AnimatedBuilder(
       animation: animation,
@@ -767,10 +770,10 @@ class _SlideImageCard extends StatelessWidget {
   /// while staying inside the design-system surface language.
   Widget _buildRadarMap(double height) {
     final frameRadius = BorderRadius.only(
-      topLeft: Radius.circular(AppTheme.section + 8),
-      topRight: const Radius.circular(AppTheme.radiusLg),
-      bottomLeft: const Radius.circular(AppTheme.radiusLg),
-      bottomRight: Radius.circular(AppTheme.section + 12),
+      topLeft: Radius.circular(OnboardingTheme.section + 8),
+      topRight: const Radius.circular(OnboardingTheme.radiusLg),
+      bottomLeft: const Radius.circular(OnboardingTheme.radiusLg),
+      bottomRight: Radius.circular(OnboardingTheme.section + 12),
     );
 
     return Container(
@@ -778,7 +781,7 @@ class _SlideImageCard extends StatelessWidget {
       height: height,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppTheme.warmBand,
+        color: OnboardingTheme.warmBand,
         borderRadius: frameRadius,
         boxShadow: _shadow,
       ),
@@ -798,9 +801,9 @@ class _SlideImageCard extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      AppTheme.surface.withValues(alpha: 0),
-                      AppTheme.surface.withValues(alpha: 0.92),
-                      AppTheme.surface,
+                      OnboardingTheme.surface.withValues(alpha: 0),
+                      OnboardingTheme.surface.withValues(alpha: 0.92),
+                      OnboardingTheme.surface,
                     ],
                     stops: const [0, 0.55, 1],
                   ),
@@ -819,8 +822,8 @@ class _SlideImageCard extends StatelessWidget {
     final radius = BorderRadius.only(
       topLeft: archRadius,
       topRight: archRadius,
-      bottomLeft: const Radius.circular(AppTheme.radiusXl + 4),
-      bottomRight: const Radius.circular(AppTheme.radiusXl + 4),
+      bottomLeft: const Radius.circular(OnboardingTheme.radiusXl + 4),
+      bottomRight: const Radius.circular(OnboardingTheme.radiusXl + 4),
     );
 
     return SizedBox(
@@ -835,7 +838,7 @@ class _SlideImageCard extends StatelessWidget {
             bottom: 0,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppTheme.secondaryContainer,
+                color: OnboardingTheme.secondaryContainer,
                 borderRadius: radius,
               ),
             ),
@@ -867,16 +870,16 @@ class _SlideImageCard extends StatelessWidget {
   /// dark slide.
   Widget _buildPlaque(double width, double height) {
     const backRadius = BorderRadius.only(
-      topLeft: Radius.circular(AppTheme.radiusXl + 4),
-      topRight: Radius.circular(AppTheme.radiusXl + 4),
-      bottomLeft: Radius.circular(AppTheme.radiusXl + 4),
-      bottomRight: Radius.circular(AppTheme.radiusMd),
+      topLeft: Radius.circular(OnboardingTheme.radiusXl + 4),
+      topRight: Radius.circular(OnboardingTheme.radiusXl + 4),
+      bottomLeft: Radius.circular(OnboardingTheme.radiusXl + 4),
+      bottomRight: Radius.circular(OnboardingTheme.radiusMd),
     );
     const frontRadius = BorderRadius.only(
-      topLeft: Radius.circular(AppTheme.radiusXl + 2),
-      topRight: Radius.circular(AppTheme.radiusXl + 2),
-      bottomLeft: Radius.circular(AppTheme.radiusXl + 2),
-      bottomRight: Radius.circular(AppTheme.radiusSm),
+      topLeft: Radius.circular(OnboardingTheme.radiusXl + 2),
+      topRight: Radius.circular(OnboardingTheme.radiusXl + 2),
+      bottomLeft: Radius.circular(OnboardingTheme.radiusXl + 2),
+      bottomRight: Radius.circular(OnboardingTheme.radiusSm),
     );
     const overhang = 14.0;
 
@@ -893,7 +896,7 @@ class _SlideImageCard extends StatelessWidget {
             bottom: overhang,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppTheme.accent,
+                color: OnboardingTheme.accent,
                 borderRadius: backRadius,
               ),
             ),
@@ -943,16 +946,16 @@ class _SlideBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.gutterMd,
-        vertical: AppTheme.gutterXs,
+        horizontal: OnboardingTheme.gutterMd,
+        vertical: OnboardingTheme.gutterXs,
       ),
       decoration: BoxDecoration(
         color: slide.badgeBackground,
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
       ),
       child: Text(
         slide.badge,
-        style: AppTheme.labelMedium(color: slide.badgeForeground)
+        style: OnboardingTheme.labelMedium(color: slide.badgeForeground)
             .copyWith(letterSpacing: 0.7),
       ),
     );
@@ -980,10 +983,10 @@ class _OnboardingFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppTheme.pageMargin,
-        AppTheme.gutterMd,
-        AppTheme.pageMargin,
-        AppTheme.gutterXl,
+        OnboardingTheme.pageMargin,
+        OnboardingTheme.gutterMd,
+        OnboardingTheme.pageMargin,
+        OnboardingTheme.gutterXl,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -998,7 +1001,7 @@ class _OnboardingFooter extends StatelessWidget {
             ],
           ),
           if (dark) ...[
-            const SizedBox(height: AppTheme.gutterMd),
+            const SizedBox(height: OnboardingTheme.gutterMd),
             _CtaReveal(
               child: SizedBox(
                 width: double.infinity,
@@ -1006,14 +1009,16 @@ class _OnboardingFooter extends StatelessWidget {
                   onPressed: onStart,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
-                    backgroundColor: AppTheme.accent,
-                    foregroundColor: AppTheme.onAccent,
+                    backgroundColor: OnboardingTheme.accent,
+                    foregroundColor: OnboardingTheme.onAccent,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.gutterXl,
-                      vertical: AppTheme.gutterMd,
+                      horizontal: OnboardingTheme.gutterXl,
+                      vertical: OnboardingTheme.gutterMd,
                     ),
-                    textStyle: AppTheme.labelLarge(color: AppTheme.onAccent),
+                    textStyle: OnboardingTheme.labelLarge(
+                      color: OnboardingTheme.onAccent,
+                    ),
                   ),
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1021,7 +1026,7 @@ class _OnboardingFooter extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('Mulai Cari Pedagang'),
-                        SizedBox(width: AppTheme.gutterSm),
+                        SizedBox(width: OnboardingTheme.gutterSm),
                         Icon(Icons.arrow_forward_rounded, size: 20),
                       ],
                     ),
@@ -1056,20 +1061,20 @@ class _ProgressDots extends StatelessWidget {
         children: [
           for (var i = 0; i < total; i++)
             AnimatedContainer(
-              duration: AppTheme.surfaceEnter,
-              curve: AppTheme.enterCurve,
+              duration: OnboardingTheme.surfaceEnter,
+              curve: OnboardingTheme.enterCurve,
               width: i == index ? 28 : 10,
               height: 8,
               margin: EdgeInsets.only(
-                right: i == total - 1 ? 0 : AppTheme.gutterXs,
+                right: i == total - 1 ? 0 : OnboardingTheme.gutterXs,
               ),
               decoration: BoxDecoration(
                 color: i == index
-                    ? (dark ? AppTheme.accent : AppTheme.primary)
+                    ? (dark ? OnboardingTheme.accent : OnboardingTheme.primary)
                     : (dark
-                          ? AppTheme.onPrimaryContainer
-                          : AppTheme.outlineVariant),
-                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                          ? OnboardingTheme.onPrimaryContainer
+                          : OnboardingTheme.outlineVariant),
+                borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
               ),
             ),
         ],
@@ -1099,23 +1104,23 @@ class _SwipeCue extends StatelessWidget {
           return Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.gutterXs,
-                  vertical: AppTheme.gutterXs,
+                  horizontal: OnboardingTheme.gutterXs,
+                  vertical: OnboardingTheme.gutterXs,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'Geser untuk lanjut',
-                      style: AppTheme.labelMedium(
-                        color: AppTheme.onSurfaceVariant,
+                      style: OnboardingTheme.labelMedium(
+                        color: OnboardingTheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(width: AppTheme.gutterSm),
+                    const SizedBox(width: OnboardingTheme.gutterSm),
                     Transform.translate(
                       offset: Offset(dx, 0),
                       child: Opacity(
@@ -1124,17 +1129,18 @@ class _SwipeCue extends StatelessWidget {
                           width: 34,
                           height: 34,
                           decoration: BoxDecoration(
-                            color: AppTheme.surfaceContainerLowest.withValues(
-                              alpha: 0.92,
-                            ),
+                            color: OnboardingTheme.surfaceContainerLowest
+                                .withValues(alpha: 0.92),
                             shape: BoxShape.circle,
-                            border: Border.all(color: AppTheme.outlineVariant),
+                            border: Border.all(
+                              color: OnboardingTheme.outlineVariant,
+                            ),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
                             Icons.chevron_left_rounded,
                             size: 20,
-                            color: AppTheme.primary,
+                            color: OnboardingTheme.primary,
                           ),
                         ),
                       ),

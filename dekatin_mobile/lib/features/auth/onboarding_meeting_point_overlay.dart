@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_theme.dart';
 
 /// One-shot closing animation for the final onboarding slide.
 ///
@@ -120,7 +120,7 @@ class _OnboardingMeetingPointOverlayState
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppTheme.accent,
+                              color: OnboardingTheme.accent,
                               width: 1.5,
                             ),
                           ),
@@ -203,14 +203,14 @@ class _MeetingPointPin extends StatelessWidget {
                 width: 16,
                 height: 16,
                 decoration: const BoxDecoration(
-                  color: AppTheme.surfaceContainerLowest,
+                  color: OnboardingTheme.surfaceContainerLowest,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.home_rounded,
                   size: 11,
-                  color: AppTheme.accent,
+                  color: OnboardingTheme.accent,
                 ),
               ),
             ),
@@ -233,23 +233,35 @@ class _MeetingPinPainter extends CustomPainter {
 
     final path = Path()
       ..moveTo(w / 2, h - 1)
-      ..cubicTo(w / 2 - 7, h - 12, center.dx - radius, center.dy + 8,
-          center.dx - radius, center.dy)
+      ..cubicTo(
+        w / 2 - 7,
+        h - 12,
+        center.dx - radius,
+        center.dy + 8,
+        center.dx - radius,
+        center.dy,
+      )
       ..arcToPoint(
         Offset(center.dx + radius, center.dy),
         radius: const Radius.circular(radius),
         clockwise: true,
       )
-      ..cubicTo(center.dx + radius, center.dy + 8, w / 2 + 7, h - 12,
-          w / 2, h - 1)
+      ..cubicTo(
+        center.dx + radius,
+        center.dy + 8,
+        w / 2 + 7,
+        h - 12,
+        w / 2,
+        h - 1,
+      )
       ..close();
 
     canvas.drawShadow(path, const Color(0x55012D1D), 6, true);
-    canvas.drawPath(path, Paint()..color = AppTheme.accent);
+    canvas.drawPath(path, Paint()..color = OnboardingTheme.accent);
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppTheme.surfaceContainerLowest.withValues(alpha: 0.9)
+        ..color = OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -267,9 +279,11 @@ class _MeetingPointLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLowest.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.40)),
+        color: OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+        border: Border.all(
+          color: OnboardingTheme.accent.withValues(alpha: 0.40),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x26012D1D),
@@ -280,11 +294,8 @@ class _MeetingPointLabel extends StatelessWidget {
       ),
       child: Text(
         'Titik temu',
-        style: AppTheme.labelSmall(color: AppTheme.primary).copyWith(
-          fontSize: 9.5,
-          letterSpacing: 0.2,
-          height: 1.1,
-        ),
+        style: OnboardingTheme.labelSmall(color: OnboardingTheme.primary)
+            .copyWith(fontSize: 9.5, letterSpacing: 0.2, height: 1.1),
       ),
     );
   }
@@ -304,16 +315,16 @@ class _WaitRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderColor = Color.lerp(
-      AppTheme.outlineVariant.withValues(alpha: 0.55),
-      AppTheme.accent.withValues(alpha: 0.55),
+      OnboardingTheme.outlineVariant.withValues(alpha: 0.55),
+      OnboardingTheme.accent.withValues(alpha: 0.55),
       confirmProgress,
     )!;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLowest.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        color: OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(OnboardingTheme.radiusLg),
         border: Border.all(color: borderColor),
         boxShadow: const [
           BoxShadow(
@@ -333,14 +344,14 @@ class _WaitRequestCard extends StatelessWidget {
                 width: 19,
                 height: 19,
                 decoration: const BoxDecoration(
-                  color: AppTheme.accentContainer,
+                  color: OnboardingTheme.accentContainer,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.notifications_active_rounded,
                   size: 11,
-                  color: AppTheme.accent,
+                  color: OnboardingTheme.accent,
                 ),
               ),
               const SizedBox(width: 5),
@@ -349,11 +360,9 @@ class _WaitRequestCard extends StatelessWidget {
                   'Permintaan tunggu',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.labelSmall(color: AppTheme.primary).copyWith(
-                    fontSize: 10.5,
-                    letterSpacing: 0,
-                    height: 1.15,
-                  ),
+                  style: OnboardingTheme.labelSmall(
+                    color: OnboardingTheme.primary,
+                  ).copyWith(fontSize: 10.5, letterSpacing: 0, height: 1.15),
                 ),
               ),
               const SizedBox(width: 5),
@@ -367,13 +376,15 @@ class _WaitRequestCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppTheme.accentContainer,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                      color: OnboardingTheme.accentContainer,
+                      borderRadius: BorderRadius.circular(
+                        OnboardingTheme.radiusFull,
+                      ),
                     ),
                     child: Text(
                       '10 mnt',
-                      style: AppTheme.monoSmall(
-                        color: AppTheme.onAccentContainer,
+                      style: OnboardingTheme.monoSmall(
+                        color: OnboardingTheme.onAccentContainer,
                       ).copyWith(fontSize: 9.5, height: 1.1),
                     ),
                   ),
@@ -393,8 +404,8 @@ class _WaitRequestCard extends StatelessWidget {
                     'Tunggu di gerbang ya',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.bodySmall(
-                      color: AppTheme.onSurfaceVariant,
+                    style: OnboardingTheme.bodySmall(
+                      color: OnboardingTheme.onSurfaceVariant,
                     ).copyWith(fontSize: 11, height: 1.2),
                   ),
                 ),
@@ -411,14 +422,14 @@ class _WaitRequestCard extends StatelessWidget {
                             width: 14,
                             height: 14,
                             decoration: const BoxDecoration(
-                              color: AppTheme.primary,
+                              color: OnboardingTheme.primary,
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
                             child: const Icon(
                               Icons.check_rounded,
                               size: 10,
-                              color: AppTheme.onPrimary,
+                              color: OnboardingTheme.onPrimary,
                             ),
                           ),
                         ),
@@ -428,13 +439,14 @@ class _WaitRequestCard extends StatelessWidget {
                             'Pedagang bersedia menunggu',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.labelSmall(
-                              color: AppTheme.primary,
-                            ).copyWith(
-                              fontSize: 11,
-                              letterSpacing: 0,
-                              height: 1.2,
-                            ),
+                            style:
+                                OnboardingTheme.labelSmall(
+                                  color: OnboardingTheme.primary,
+                                ).copyWith(
+                                  fontSize: 11,
+                                  letterSpacing: 0,
+                                  height: 1.2,
+                                ),
                           ),
                         ),
                       ],

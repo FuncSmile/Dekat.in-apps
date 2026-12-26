@@ -3,7 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
+import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
+import 'package:dekatin_mobile/core/widgets/section_header.dart';
+import 'package:dekatin_mobile/core/widgets/status_pill.dart';
+import 'package:dekatin_mobile/core/widgets/workspace_avatar.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 import 'package:dekatin_mobile/providers/vendor_providers.dart';
@@ -41,6 +45,7 @@ class CustomerProfileScreen extends ConsumerWidget {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Edit Profil'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -49,7 +54,7 @@ class CustomerProfileScreen extends ConsumerWidget {
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Nama Lengkap'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: WorkspaceTheme.gutterMd),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
@@ -63,6 +68,10 @@ class CustomerProfileScreen extends ConsumerWidget {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Simpan'),
           ),
@@ -70,7 +79,7 @@ class CustomerProfileScreen extends ConsumerWidget {
       ),
     );
 
-    if (saved == true) {
+    if (saved == true && context.mounted) {
       await ref
           .read(authProvider.notifier)
           .updateProfile(
@@ -93,11 +102,51 @@ class CustomerProfileScreen extends ConsumerWidget {
       await ref.read(authProvider.notifier).uploadAvatar(picked.path);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal upload foto: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal upload foto: $e')));
       }
     }
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Kamu perlu masuk lagi untuk melihat pedagang di sekitarmu.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              backgroundColor: WorkspaceTheme.danger,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await ref.read(authProvider.notifier).logout();
+    if (context.mounted) {
+      context.go('/login');
+    }
+  }
+
+  String _roleLabel(String role) {
+    return switch (role) {
+      'VENDOR' => 'Pedagang',
+      'CUSTOMER' => 'Pembeli',
+      'ADMIN' => 'Admin',
+      _ => role,
+    };
   }
 
   @override
@@ -105,131 +154,240 @@ class CustomerProfileScreen extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final user = auth.user;
     final config = ref.watch(appConfigProvider);
+    final roles = user?.roles ?? const ['CUSTOMER'];
+    final avatarUrl = user?.profileImage == null || user!.profileImage!.isEmpty
+        ? null
+        : config.resolveMediaUrl(user.profileImage);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          WorkspaceTheme.pageMargin,
+          WorkspaceTheme.gutterSm,
+          WorkspaceTheme.pageMargin,
+          WorkspaceTheme.gutterXl,
+        ),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  GestureDetector(
+          DekatCard(
+            backgroundColor: WorkspaceTheme.warmBand,
+            borderColor: WorkspaceTheme.outlineVariant,
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'Ganti foto profil',
+                  child: GestureDetector(
                     onTap: () => _pickAvatar(context, ref),
-                    child: CircleAvatar(
-                      radius: 32,
-                      backgroundColor: AppTheme.primaryLight,
-                      backgroundImage:
-                          user?.profileImage != null &&
-                              user!.profileImage!.isNotEmpty
-                          ? NetworkImage(
-                              config.resolveMediaUrl(user.profileImage),
-                            )
-                          : null,
-                      child:
-                          (user?.profileImage == null ||
-                              user!.profileImage!.isEmpty)
-                          ? const Icon(
-                              Icons.person_rounded,
-                              size: 32,
-                              color: AppTheme.primary,
-                            )
-                          : null,
+                    child: WorkspaceAvatar(
+                      radius: 34,
+                      imageUrl: avatarUrl,
+                      icon: Icons.person_rounded,
+                      showEditBadge: true,
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? '-',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
+                ),
+                const SizedBox(width: WorkspaceTheme.gutterLg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.name ?? '-',
+                        style: WorkspaceTheme.headlineMobile(
+                          color: WorkspaceTheme.textPrimary,
                         ),
-                        Text(
-                          user?.email ?? '-',
-                          style: const TextStyle(color: AppTheme.textSecondary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user?.email ?? '-',
+                        style: WorkspaceTheme.bodySmall(
+                          color: WorkspaceTheme.textSecondary,
                         ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          children: (user?.roles ?? const ['CUSTOMER'])
-                              .map(
-                                (r) => Chip(
-                                  label: Text(
-                                    r,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: WorkspaceTheme.gutterSm),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: roles
+                            .map(
+                              (role) => StatusPill(
+                                label: _roleLabel(role),
+                                tone: role == 'VENDOR'
+                                    ? StatusTone.accent
+                                    : StatusTone.info,
+                                showDot: false,
+                                icon: role == 'VENDOR'
+                                    ? Icons.storefront_rounded
+                                    : Icons.person_rounded,
+                                compact: true,
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Card(
+          const SizedBox(height: WorkspaceTheme.gutterXl),
+          const SectionHeader(title: 'Mode & pengaturan'),
+          const SizedBox(height: WorkspaceTheme.gutterMd),
+          DekatCard(
+            onTap: () => _switchToVendor(context, ref),
+            backgroundColor: WorkspaceTheme.primary,
+            borderColor: WorkspaceTheme.primaryContainer,
+            radius: WorkspaceTheme.radiusXl,
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: WorkspaceTheme.warmBand,
+                    borderRadius: BorderRadius.circular(
+                      WorkspaceTheme.radiusMd,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.storefront_rounded,
+                    color: WorkspaceTheme.primary,
+                  ),
+                ),
+                const SizedBox(width: WorkspaceTheme.gutterMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.isVendor == true
+                            ? 'Beralih ke Mode Pedagang'
+                            : 'Aktifkan Mode Pedagang',
+                        style: WorkspaceTheme.titleMedium(
+                          color: WorkspaceTheme.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tidak perlu logout atau membuat akun baru',
+                        style: WorkspaceTheme.bodySmall(
+                          color: WorkspaceTheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: WorkspaceTheme.gutterSm),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: WorkspaceTheme.onPrimary,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: WorkspaceTheme.gutterMd),
+          DekatCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(
-                    Icons.storefront_rounded,
-                    color: AppTheme.accent,
-                  ),
-                  title: Text(
-                    user?.isVendor == true
-                        ? 'Beralih ke Mode Pedagang'
-                        : 'Aktifkan Mode Pedagang',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: const Text(
-                    'Tidak perlu logout atau membuat akun baru',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _switchToVendor(context, ref),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit Profil'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                _ProfileMenuTile(
+                  icon: Icons.edit_outlined,
+                  title: 'Edit Profil',
+                  subtitle: 'Perbarui nama dan nomor telepon',
                   onTap: () => _showEditProfileDialog(context, ref),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.notifications_outlined),
-                  title: const Text('Notifikasi'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                _ProfileMenuTile(
+                  icon: Icons.notifications_outlined,
+                  title: 'Notifikasi',
+                  subtitle: 'Lihat kabar permintaan dan pedagang',
                   onTap: () => context.push('/notifications'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: WorkspaceTheme.gutterXl),
           OutlinedButton.icon(
-            onPressed: () async {
-              await ref.read(authProvider.notifier).logout();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
-            icon: const Icon(Icons.logout_rounded, color: AppTheme.danger),
-            label: const Text(
-              'Keluar',
-              style: TextStyle(color: AppTheme.danger),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: WorkspaceTheme.danger,
+              side: BorderSide(
+                color: WorkspaceTheme.danger.withValues(alpha: 0.4),
+              ),
             ),
+            onPressed: () => _confirmLogout(context, ref),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileMenuTile extends StatelessWidget {
+  const _ProfileMenuTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(WorkspaceTheme.radiusLg),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: WorkspaceTheme.gutterLg,
+          vertical: 14,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: WorkspaceTheme.warmBand,
+                borderRadius: BorderRadius.circular(WorkspaceTheme.radiusMd),
+              ),
+              child: Icon(icon, size: 20, color: WorkspaceTheme.primary),
+            ),
+            const SizedBox(width: WorkspaceTheme.gutterMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: WorkspaceTheme.titleMedium(
+                      color: WorkspaceTheme.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: WorkspaceTheme.bodySmall(
+                      color: WorkspaceTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: WorkspaceTheme.textMuted,
+            ),
+          ],
+        ),
       ),
     );
   }

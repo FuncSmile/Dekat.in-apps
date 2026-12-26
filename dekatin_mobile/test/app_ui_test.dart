@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dekatin_mobile/app.dart';
 import 'package:dekatin_mobile/core/network/token_storage.dart';
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
@@ -186,6 +187,11 @@ void main() {
   });
 
   testWidgets('Customer and Vendor shells show all 5 PRD tabs', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final customerRouter = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -222,11 +228,15 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: customerRouter),
+      MaterialApp.router(
+        theme: WorkspaceTheme.light(),
+        routerConfig: customerRouter,
+      ),
     );
     for (final label in ['Beranda', 'Peta', 'Favorit', 'Aktivitas', 'Profil']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
 
     final vendorRouter = GoRouter(
       initialLocation: '/dash',
@@ -264,7 +274,10 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: vendorRouter),
+      MaterialApp.router(
+        theme: WorkspaceTheme.light(),
+        routerConfig: vendorRouter,
+      ),
     );
     for (final label in [
       'Dashboard',
@@ -275,6 +288,7 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Navigating from Login to Register works and stays open', (

@@ -2,8 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/core/config/app_config.dart';
+import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
+import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
+import 'package:dekatin_mobile/core/widgets/section_header.dart';
+import 'package:dekatin_mobile/core/widgets/state_views.dart';
+import 'package:dekatin_mobile/core/widgets/status_pill.dart';
+import 'package:dekatin_mobile/core/widgets/workspace_avatar.dart';
 import 'package:dekatin_mobile/data/models/extra_models.dart';
 import 'package:dekatin_mobile/data/models/vendor_models.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
@@ -64,6 +70,7 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          scrollable: true,
           title: const Text('Laporkan Pedagang'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -71,25 +78,26 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
               DropdownButtonFormField<String>(
                 initialValue: category,
                 decoration: const InputDecoration(labelText: 'Kategori'),
-                items: const [
-                  'FAKE_VENDOR',
-                  'INCORRECT_LOCATION',
-                  'INAPPROPRIATE_CONTENT',
-                  'FRAUD',
-                  'OTHER',
-                ]
-                    .map(
-                      (c) => DropdownMenuItem(
-                        value: c,
-                        child: Text(AppFormatters.reportCategoryLabel(c)),
-                      ),
-                    )
-                    .toList(),
+                items:
+                    const [
+                          'FAKE_VENDOR',
+                          'INCORRECT_LOCATION',
+                          'INAPPROPRIATE_CONTENT',
+                          'FRAUD',
+                          'OTHER',
+                        ]
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(AppFormatters.reportCategoryLabel(c)),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (v) {
                   if (v != null) setDialogState(() => category = v);
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: WorkspaceTheme.gutterMd),
               TextField(
                 controller: descCtrl,
                 maxLines: 3,
@@ -105,6 +113,10 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
               child: const Text('Batal'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Kirim Laporan'),
             ),
@@ -149,11 +161,12 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
         title: const Text('Detail Pedagang'),
         actions: [
           IconButton(
+            tooltip: isFav ? 'Hapus dari favorit' : 'Simpan ke favorit',
             onPressed: () =>
                 ref.read(favoritesProvider.notifier).toggle(widget.vendorId),
             icon: Icon(
               isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: isFav ? AppTheme.danger : null,
+              color: isFav ? WorkspaceTheme.accent : null,
             ),
           ),
           IconButton(
@@ -163,207 +176,437 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: _loading || _detail == null
+          ? null
+          : _DetailActionBar(
+              detail: _detail!,
+              onWait: () => context.push('/wait-request/${_detail!.id}'),
+            ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingView(message: 'Memuat detail pedagang...')
           : _error != null
-          ? Center(child: Text(_error!))
+          ? ErrorState(
+              title: 'Detail pedagang belum bisa dimuat',
+              description: 'Periksa koneksi lalu coba lagi.',
+              onRetry: _load,
+            )
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(
+                WorkspaceTheme.pageMargin,
+                WorkspaceTheme.gutterSm,
+                WorkspaceTheme.pageMargin,
+                WorkspaceTheme.gutterXl,
+              ),
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+                _VendorHeroCard(detail: _detail!, config: config),
+                const SizedBox(height: WorkspaceTheme.gutterXl),
+                const SectionHeader(title: 'Perkiraan jadwal berjualan'),
+                const SizedBox(height: WorkspaceTheme.gutterMd),
+                if (_detail!.schedules.isEmpty)
+                  const _InfoSurface(
+                    icon: Icons.event_busy_outlined,
+                    message: 'Belum ada jadwal yang ditambahkan pedagang.',
+                  )
+                else
+                  DekatCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 30,
-                              backgroundColor: AppTheme.primaryLight,
-                              backgroundImage:
-                                  _detail?.profileImage != null &&
-                                      _detail!.profileImage!.isNotEmpty
-                                  ? NetworkImage(
-                                      config.resolveMediaUrl(
-                                        _detail!.profileImage,
-                                      ),
-                                    )
-                                  : null,
-                              child:
-                                  (_detail?.profileImage == null ||
-                                      _detail!.profileImage!.isEmpty)
-                                  ? const Icon(
-                                      Icons.storefront_rounded,
-                                      size: 30,
-                                      color: AppTheme.primary,
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _detail!.businessName,
-                                    style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _detail!.category.name,
-                                    style: const TextStyle(
-                                      color: AppTheme.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            Chip(
-                              label: Text(
-                                AppFormatters.availabilityLabel(
-                                  _detail!.availabilityStatus,
-                                ),
-                              ),
-                              backgroundColor: _detail!.isActive
-                                  ? AppTheme.success.withValues(alpha: 0.12)
-                                  : AppTheme.cardBorder,
-                            ),
-                            if (_detail!.averageRating != null)
-                              Chip(
-                                avatar: const Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
-                                  color: AppTheme.warning,
-                                ),
-                                label: Text(
-                                  '${_detail!.averageRating!.toStringAsFixed(1)} (${_detail!.reviewCount})',
-                                ),
-                              ),
-                            if (_detail!.latestLocation != null)
-                              Chip(
-                                label: Text(
-                                  'Update ${AppFormatters.formatRelativeTime(_detail!.latestLocation!.locationUpdatedAt)}',
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (_detail!.description != null &&
-                            _detail!.description!.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(_detail!.description!),
-                        ],
-                        if (_detail!.phoneNumber != null &&
-                            _detail!.phoneNumber!.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.phone_outlined,
-                                size: 18,
-                                color: AppTheme.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(_detail!.phoneNumber!),
-                            ],
-                          ),
+                        for (var i = 0; i < _detail!.schedules.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          _ScheduleRow(schedule: _detail!.schedules[i]),
                         ],
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _detail!.isActive
-                      ? () => context.push('/wait-request/${_detail!.id}')
+                const SizedBox(height: WorkspaceTheme.gutterXl),
+                SectionHeader(
+                  title: 'Ulasan pembeli',
+                  subtitle: _detail!.reviewCount > 0
+                      ? '${_detail!.reviewCount} ulasan dari pembeli sekitar'
                       : null,
-                  icon: const Icon(Icons.front_hand_rounded),
-                  label: Text(
-                    _detail!.isActive
-                        ? 'Tunggu di Sini'
-                        : 'Pedagang Sedang Tidak Aktif',
-                  ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Perkiraan Jadwal Berjualan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                if (_detail!.schedules.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Belum ada jadwal yang ditambahkan pedagang.',
-                      ),
-                    ),
-                  )
-                else
-                  Card(
-                    child: Column(
-                      children: _detail!.schedules
-                          .map(
-                            (s) => ListTile(
-                              title: Text(
-                                AppFormatters.dayOfWeekLabel(s.dayOfWeek),
-                              ),
-                              trailing: Text('${s.startTime} - ${s.endTime}'),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Ulasan Pembeli',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: WorkspaceTheme.gutterMd),
                 if (_reviews.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Belum ada ulasan untuk pedagang ini.'),
-                    ),
+                  const _InfoSurface(
+                    icon: Icons.star_border_rounded,
+                    message: 'Belum ada ulasan untuk pedagang ini.',
                   )
                 else
                   ..._reviews.map(
-                    (r) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Card(
-                        child: ListTile(
-                          title: Text(r.userName),
-                          subtitle: r.comment != null
-                              ? Text(r.comment!)
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                color: AppTheme.warning,
-                                size: 18,
-                              ),
-                              Text('${r.rating}'),
-                            ],
-                          ),
-                        ),
+                    (review) => Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: WorkspaceTheme.gutterMd,
                       ),
+                      child: _ReviewCard(review: review),
                     ),
                   ),
               ],
             ),
+    );
+  }
+}
+
+class _DetailActionBar extends StatelessWidget {
+  const _DetailActionBar({required this.detail, required this.onWait});
+
+  final VendorDetail detail;
+  final VoidCallback onWait;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: WorkspaceTheme.surfaceContainerLowest,
+        border: const Border(
+          top: BorderSide(color: WorkspaceTheme.outlineVariant),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
+          WorkspaceTheme.pageMargin,
+          WorkspaceTheme.gutterMd,
+          WorkspaceTheme.pageMargin,
+          WorkspaceTheme.gutterMd,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!detail.isActive) ...[
+              Text(
+                'Pedagang sedang tidak berbagi lokasi. Coba cek lagi nanti atau simpan sebagai favorit.',
+                style: WorkspaceTheme.bodySmall(
+                  color: WorkspaceTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: WorkspaceTheme.gutterSm),
+            ],
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: detail.isActive
+                    ? WorkspaceTheme.accent
+                    : WorkspaceTheme.outlineVariant.withValues(alpha: 0.5),
+                foregroundColor: detail.isActive
+                    ? WorkspaceTheme.onAccent
+                    : WorkspaceTheme.textMuted,
+              ),
+              onPressed: detail.isActive ? onWait : null,
+              icon: const Icon(Icons.front_hand_rounded, size: 18),
+              label: Text(
+                detail.isActive
+                    ? 'Tunggu di Sini'
+                    : 'Pedagang Sedang Tidak Aktif',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VendorHeroCard extends StatelessWidget {
+  const _VendorHeroCard({required this.detail, required this.config});
+
+  final VendorDetail detail;
+  final AppConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatarUrl =
+        detail.profileImage == null || detail.profileImage!.isEmpty
+        ? null
+        : config.resolveMediaUrl(detail.profileImage);
+    final statusTone = switch (detail.availabilityStatus) {
+      'ACTIVE' => StatusTone.success,
+      'PAUSED' => StatusTone.warning,
+      _ => StatusTone.neutral,
+    };
+
+    return DekatCard(
+      backgroundColor: WorkspaceTheme.warmBand,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WorkspaceAvatar(radius: 32, imageUrl: avatarUrl),
+              const SizedBox(width: WorkspaceTheme.gutterMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      detail.businessName,
+                      style: WorkspaceTheme.headlineMobile(
+                        color: WorkspaceTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail.category.name,
+                      style: WorkspaceTheme.bodyMedium(
+                        color: WorkspaceTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: WorkspaceTheme.gutterMd),
+          Wrap(
+            spacing: WorkspaceTheme.gutterSm,
+            runSpacing: WorkspaceTheme.gutterSm,
+            children: [
+              StatusPill(
+                label: AppFormatters.availabilityLabel(
+                  detail.availabilityStatus,
+                ),
+                tone: statusTone,
+              ),
+              if (detail.verificationStatus == 'VERIFIED')
+                const StatusPill(
+                  label: 'Terverifikasi',
+                  tone: StatusTone.primary,
+                  showDot: false,
+                  icon: Icons.verified_rounded,
+                ),
+              if (detail.averageRating != null)
+                StatusPill(
+                  label:
+                      '${detail.averageRating!.toStringAsFixed(1)} (${detail.reviewCount})',
+                  tone: StatusTone.accent,
+                  showDot: false,
+                  icon: Icons.star_rounded,
+                ),
+            ],
+          ),
+          if (detail.latestLocation != null) ...[
+            const SizedBox(height: WorkspaceTheme.gutterMd),
+            Row(
+              children: [
+                const Icon(
+                  Icons.schedule_rounded,
+                  size: 16,
+                  color: WorkspaceTheme.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Lokasi diperbarui ${AppFormatters.formatRelativeTime(detail.latestLocation!.locationUpdatedAt)}',
+                    style: WorkspaceTheme.monoSmall(
+                      color: WorkspaceTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                StatusPill.freshness(detail.latestLocation!.locationStatus),
+              ],
+            ),
+          ],
+          if (detail.description != null && detail.description!.isNotEmpty) ...[
+            const SizedBox(height: WorkspaceTheme.gutterMd),
+            Text(
+              detail.description!,
+              style: WorkspaceTheme.bodyMedium(
+                color: WorkspaceTheme.textSecondary,
+              ),
+            ),
+          ],
+          if (detail.phoneNumber != null && detail.phoneNumber!.isNotEmpty) ...[
+            const SizedBox(height: WorkspaceTheme.gutterMd),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: WorkspaceTheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(WorkspaceTheme.radiusMd),
+                border: Border.all(color: WorkspaceTheme.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.phone_outlined,
+                    size: 18,
+                    color: WorkspaceTheme.primary,
+                  ),
+                  const SizedBox(width: WorkspaceTheme.gutterSm),
+                  Expanded(
+                    child: Text(
+                      detail.phoneNumber!,
+                      style: WorkspaceTheme.bodyMedium(
+                        color: WorkspaceTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleRow extends StatelessWidget {
+  const _ScheduleRow({required this.schedule});
+
+  final VendorScheduleItem schedule;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: WorkspaceTheme.gutterLg,
+        vertical: 13,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: WorkspaceTheme.warmBand,
+              borderRadius: BorderRadius.circular(WorkspaceTheme.radiusMd),
+            ),
+            child: const Icon(
+              Icons.calendar_today_outlined,
+              size: 17,
+              color: WorkspaceTheme.primary,
+            ),
+          ),
+          const SizedBox(width: WorkspaceTheme.gutterMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppFormatters.dayOfWeekLabel(schedule.dayOfWeek),
+                  style: WorkspaceTheme.titleMedium(
+                    color: WorkspaceTheme.textPrimary,
+                  ),
+                ),
+                Text(
+                  '${schedule.startTime} - ${schedule.endTime}',
+                  style: WorkspaceTheme.monoSmall(
+                    color: WorkspaceTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          StatusPill(
+            label: schedule.isActive ? 'Aktif' : 'Nonaktif',
+            tone: schedule.isActive ? StatusTone.success : StatusTone.neutral,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.review});
+
+  final VendorReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    return DekatCard(
+      padding: const EdgeInsets.all(WorkspaceTheme.gutterLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const WorkspaceAvatar(radius: 18, icon: Icons.person_rounded),
+              const SizedBox(width: WorkspaceTheme.gutterSm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      review.userName,
+                      style: WorkspaceTheme.titleMedium(
+                        color: WorkspaceTheme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      AppFormatters.formatRelativeTime(review.createdAt),
+                      style: WorkspaceTheme.bodySmall(
+                        color: WorkspaceTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              StatusPill(
+                label: '${review.rating}',
+                tone: StatusTone.accent,
+                showDot: false,
+                icon: Icons.star_rounded,
+                compact: true,
+              ),
+            ],
+          ),
+          if (review.comment != null && review.comment!.isNotEmpty) ...[
+            const SizedBox(height: WorkspaceTheme.gutterMd),
+            Text(
+              review.comment!,
+              style: WorkspaceTheme.bodyMedium(
+                color: WorkspaceTheme.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoSurface extends StatelessWidget {
+  const _InfoSurface({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return DekatCard(
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: WorkspaceTheme.warmBand,
+              borderRadius: BorderRadius.circular(WorkspaceTheme.radiusMd),
+            ),
+            child: Icon(icon, size: 19, color: WorkspaceTheme.primary),
+          ),
+          const SizedBox(width: WorkspaceTheme.gutterMd),
+          Expanded(
+            child: Text(
+              message,
+              style: WorkspaceTheme.bodyMedium(
+                color: WorkspaceTheme.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

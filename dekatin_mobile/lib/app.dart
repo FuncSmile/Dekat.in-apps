@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
 import 'package:dekatin_mobile/router/app_router.dart';
 
@@ -26,7 +26,7 @@ class _DekatinAppState extends ConsumerState<DekatinApp> {
     return MaterialApp.router(
       title: 'Dekat.in',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: WorkspaceTheme.light(),
       routerConfig: router,
     );
   }

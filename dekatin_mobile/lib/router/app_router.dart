@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:dekatin_mobile/core/theme/app_theme.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
 import 'package:dekatin_mobile/features/auth/register_screen.dart';
@@ -27,6 +28,12 @@ import 'package:dekatin_mobile/providers/auth_provider.dart';
 class _RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
 }
+
+/// Keeps splash, onboarding, login, and register on their original theme so
+/// the pre-login experience stays untouched.
+final _preLoginTheme = AppTheme.light();
+
+Widget _preLogin(Widget child) => Theme(data: _preLoginTheme, child: child);
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier();
@@ -72,13 +79,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(
+        path: '/splash',
+        builder: (_, _) => _preLogin(const SplashScreen()),
+      ),
       GoRoute(
         path: '/onboarding',
-        builder: (_, _) => const OnboardingScreen(),
+        builder: (_, _) => _preLogin(const OnboardingScreen()),
       ),
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (_, _) => _preLogin(const LoginScreen()),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (_, _) => _preLogin(const RegisterScreen()),
+      ),
       GoRoute(
         path: '/vendor/onboarding',
         builder: (_, _) => const VendorOnboardingScreen(),

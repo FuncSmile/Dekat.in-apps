@@ -657,7 +657,13 @@ class _SlideContent extends StatelessWidget {
               opacity: cardP,
               child: Transform.translate(
                 offset: Offset(fromX * (1 - cardP), 0),
-                child: _SlideImageCard(slide: slide),
+                child: Align(
+                  alignment: Alignment.center,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.9, // 90% dari lebar tersedia
+                    child: _SlideImageCard(slide: slide),
+                  ),
+                ),
               ),
             ),
             SizedBox(height: imageGap),
@@ -724,7 +730,7 @@ class _SlideImageCard extends StatelessWidget {
         final double naturalHeight = switch (slide.frame) {
           _SlideFrame.radar => width / 1.38,
           _SlideFrame.arch => width / 1.40,
-          _SlideFrame.plaque => width / 1.62,
+          _SlideFrame.plaque => width / 1.79,
         };
         final ratioCap = switch (slide.frame) {
           _SlideFrame.radar => 0.27,

@@ -8,6 +8,7 @@ import 'package:dekatin_mobile/app.dart';
 import 'package:dekatin_mobile/core/network/token_storage.dart';
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
 import 'package:dekatin_mobile/features/auth/register_screen.dart';
 import 'package:dekatin_mobile/features/customer/customer_shell.dart';
@@ -33,15 +34,115 @@ void main() {
       ),
     );
 
-    expect(find.text('Temukan Pedagang di Sekitar'), findsOneWidget);
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lihat Lokasi Secara Real-Time'), findsOneWidget);
+    expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+    expect(find.text('RADAR KELILING'), findsOneWidget);
+    expect(find.text('Geser untuk lanjut'), findsOneWidget);
+    expect(find.byType(OnboardingRadarMap), findsOneWidget);
 
-    await tester.tap(find.text('Lanjut'));
+    await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Minta Tunggu di Sini'), findsOneWidget);
-    expect(find.text('Mulai Sekarang'), findsOneWidget);
+    expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+    expect(find.text('POSISI REAL-TIME'), findsOneWidget);
+    expect(find.byType(OnboardingRadarMap), findsNothing);
+
+    await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Minta pedagang tunggu di titik temu.'), findsOneWidget);
+    expect(find.text('TUNGGU DI SINI'), findsOneWidget);
+    expect(find.text('Mulai Cari Pedagang'), findsOneWidget);
+    expect(find.text('Permintaan tunggu'), findsOneWidget);
+    expect(find.text('Pedagang bersedia menunggu'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Onboarding curtain reveals incoming slide over the previous one',
+    (tester) async {
+      final storage = await _fakeStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [tokenStorageProvider.overrideWithValue(storage)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const OnboardingScreen(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      const revealKey = ValueKey('onboarding-curtain-reveal');
+      expect(find.byKey(revealKey), findsNothing);
+
+      // Forward drag: slide 2 is revealed on top of slide 1.
+      final forward = await tester.startGesture(
+        tester.getCenter(find.byType(OnboardingScreen)),
+      );
+      await forward.moveBy(const Offset(-180, 0));
+      await tester.pump();
+      expect(find.byKey(revealKey), findsOneWidget);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      await forward.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(revealKey), findsNothing);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsNothing);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      // Reverse swipe: slide 1 enters on top of slide 2.
+      final backward = await tester.startGesture(
+        tester.getCenter(find.byType(OnboardingScreen)),
+      );
+      await backward.moveBy(const Offset(60, 0));
+      await tester.pump();
+      await backward.moveBy(const Offset(120, 0));
+      await tester.pump();
+      expect(find.byKey(revealKey), findsOneWidget);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      await backward.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(revealKey), findsNothing);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsNothing);
+      expect(find.byType(OnboardingRadarMap), findsOneWidget);
+    },
+  );
+
+  testWidgets('Onboarding cancels a partial swipe without changing slide', (
+    tester,
+  ) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(OnboardingScreen)),
+    );
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('onboarding-curtain-reveal')),
+      findsOneWidget,
+    );
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.byKey(const ValueKey('onboarding-curtain-reveal')),
+      findsNothing,
+    );
+    expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+    expect(find.text('Pantau lokasinya langsung di peta.'), findsNothing);
   });
 
   testWidgets('Login validates empty inputs', (tester) async {
@@ -121,10 +222,7 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      MaterialApp.router(
-        theme: AppTheme.light(),
-        routerConfig: customerRouter,
-      ),
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: customerRouter),
     );
     for (final label in ['Beranda', 'Peta', 'Favorit', 'Aktivitas', 'Profil']) {
       expect(find.text(label), findsOneWidget);

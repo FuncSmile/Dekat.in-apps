@@ -56,8 +56,7 @@ const _slides = [
     frame: _SlideFrame.radar,
     badge: 'RADAR KELILING',
     title: 'Temukan pedagang di sekitarmu.',
-    body:
-        'Intip tukang sayur, bakso, tahu bulat, sampai roti hangat yang lagi keliling dekat rumah.',
+    body: 'Intip tukang sayur, bakso, tahu bulat, sampai roti hangat yang lagi keliling dekat rumah.',
     badgeBackground: AppTheme.secondaryContainer,
     badgeForeground: AppTheme.onSecondaryContainer,
     cardBackground: AppTheme.warmBand,
@@ -74,8 +73,7 @@ const _slides = [
     frame: _SlideFrame.arch,
     badge: 'POSISI REAL-TIME',
     title: 'Pantau lokasinya langsung di peta.',
-    body:
-        'Lihat posisi GPS terbaru, jarak, kategori dagangan, dan jadwal kelilingnya tanpa perlu menebak arah.',
+    body: 'Lihat posisi GPS terbaru, jarak, kategori dagangan, dan jadwal kelilingnya tanpa perlu menebak arah.',
     badgeBackground: AppTheme.accentContainer,
     badgeForeground: AppTheme.onAccentContainer,
     cardBackground: AppTheme.warmBand,
@@ -88,13 +86,11 @@ const _slides = [
   ),
   _OnboardingSlide(
     imageAsset: 'assets/images/onboarding/onboarding_wait_here.jpg',
-    imageAlt:
-        'Ilustrasi pembeli melambaikan tangan meminta pedagang menunggu di depan pagar',
+    imageAlt: 'Ilustrasi pembeli melambaikan tangan meminta pedagang menunggu di depan pagar',
     frame: _SlideFrame.plaque,
     badge: 'TUNGGU DI SINI',
     title: 'Minta pedagang tunggu di titik temu.',
-    body:
-        'Kirim permintaan singkat dan catatan, biar pedagang favoritmu nggak keburu lewat sebelum kamu keluar rumah.',
+    body: 'Kirim permintaan singkat dan catatan, biar pedagang favoritmu nggak keburu lewat sebelum kamu keluar rumah.',
     badgeBackground: AppTheme.accent,
     badgeForeground: AppTheme.onAccent,
     cardBackground: AppTheme.warmBand,
@@ -129,6 +125,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   double _dragProgress = 0;
   int _dragDirection = 0;
   double _dragYFraction = 0.5;
+  double _edgePull = 0;
 
   double _animFrom = 0;
   double _animTo = 0;
@@ -199,6 +196,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _dragDirection = 1;
     _dragYFraction = 0.5;
     _dragProgress = 0;
+    _edgePull = 0;
     _animateTransition(to: 1, target: _current + 1);
   }
 
@@ -209,6 +207,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _dragDx = 0;
     _dragDirection = 0;
     _dragProgress = 0;
+    _edgePull = 0;
     _dragYFraction = (details.localPosition.dy / stageSize.height).clamp(
       0.0,
       1.0,
@@ -234,10 +233,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     final progress = direction == 0
         ? 0.0
         : (_dragDx.abs() / (stageSize.width * 0.72)).clamp(0.0, 1.0);
+    final edgePull = direction == 0
+        ? (_dragDx * 0.16).clamp(-16.0, 16.0).toDouble()
+        : 0.0;
 
     setState(() {
       _dragDirection = direction;
       _dragProgress = progress;
+      _edgePull = edgePull;
     });
   }
 
@@ -249,6 +252,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       setState(() {
         _dragDirection = 0;
         _dragProgress = 0;
+        _edgePull = 0;
       });
       return;
     }
@@ -270,6 +274,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       setState(() {
         _dragDirection = 0;
         _dragProgress = 0;
+        _edgePull = 0;
       });
     }
   }
@@ -280,6 +285,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _animTarget = target;
     _animFrom = _dragProgress;
     _animTo = to;
+    _edgePull = 0;
 
     if (_reduceMotion) {
       if (to == 1) {
@@ -324,33 +330,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       _current = target;
       _dragProgress = 0;
       _dragDirection = 0;
+      _edgePull = 0;
       _enterFromRight = _animDirection == 1;
     });
-    if (_reduceMotion) {
-      _contentController.value = 1;
-    } else {
-      _contentController.forward(from: 0);
-    }
+    // The incoming slide is already fully laid out while the curtain reveals
+    // it, so replaying an entrance after the snap would make the content jump.
+    _contentController.value = 1;
   }
 
   @override
   Widget build(BuildContext context) {
     final active = _slides[_current];
+    final targetIndex = switch (_dragDirection) {
+      1 => _current + 1,
+      -1 => _current - 1,
+      _ => _current,
+    };
+    final targetValid = targetIndex >= 0 && targetIndex < _slides.length;
+    final progress = _dragProgress.clamp(0.0, 1.0);
+    final hasTransition =
+        _dragDirection != 0 && targetValid && progress > 0.0001;
+    final displayed = hasTransition && progress >= 0.5
+        ? _slides[targetIndex]
+        : active;
+    final edgeOffset = _dragDirection == 0 ? _edgePull : 0.0;
 
     return Scaffold(
-      backgroundColor: active.background,
+      backgroundColor: displayed.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: active.dark
+        value: displayed.dark
             ? SystemUiOverlayStyle.light.copyWith(
                 statusBarColor: Colors.transparent,
                 systemNavigationBarColor: AppTheme.primary,
               )
             : SystemUiOverlayStyle.dark.copyWith(
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: active.background,
+                systemNavigationBarColor: displayed.background,
               ),
         child: ColoredBox(
-          color: active.background,
+          color: displayed.background,
           child: LayoutBuilder(
             builder: (context, outerConstraints) {
               final stageWidth = math.min(outerConstraints.maxWidth, 520.0);
@@ -372,82 +390,65 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     ),
                     onHorizontalDragEnd: _handleDragEnd,
                     onHorizontalDragCancel: _handleDragCancel,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _buildLiquidWave(active),
-                        SafeArea(
-                          child: Column(
-                            children: [
-                              _OnboardingHeader(
-                                dark: active.dark,
-                                onSkip: _finish,
-                              ),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppTheme.pageMargin,
-                                    vertical: AppTheme.gutterLg,
+                    child: ClipRect(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          IgnorePointer(
+                            ignoring: _isDragging || _isAnimatingPage,
+                            child: Transform.translate(
+                              offset: Offset(edgeOffset, 0),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _buildSlideLayer(
+                                    index: _current,
+                                    entrance: _contentController,
                                   ),
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      final slideShift = _dragDirection == 1
-                                          ? -_dragProgress * 28
-                                          : _dragDirection == -1
-                                          ? _dragProgress * 28
-                                          : 0.0;
-                                      final slideOpacity =
-                                          1 - _dragProgress * 0.65;
-
-                                      return SingleChildScrollView(
-                                        physics: const ClampingScrollPhysics(),
-                                        child: ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            minHeight: constraints.maxHeight,
-                                          ),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Opacity(
-                                                opacity: slideOpacity.clamp(
-                                                  0.0,
-                                                  1.0,
-                                                ),
-                                                child: Transform.translate(
-                                                  offset: Offset(slideShift, 0),
-                                                  child: _SlideContent(
-                                                    key: ValueKey(_current),
-                                                    slide: active,
-                                                    animation:
-                                                        _contentController,
-                                                    enterFromRight:
-                                                        _enterFromRight,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
+                                  if (hasTransition)
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: ColoredBox(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.16 * progress,
                                           ),
                                         ),
-                                      );
-                                    },
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (hasTransition)
+                            IgnorePointer(
+                              ignoring: _isDragging || _isAnimatingPage,
+                              child: ClipPath(
+                                key: const ValueKey(
+                                  'onboarding-curtain-reveal',
+                                ),
+                                clipper: _CurtainRevealClipper(
+                                  progress: progress,
+                                  direction: _dragDirection,
+                                  centerYFraction: _dragYFraction,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Transform.translate(
+                                  offset: Offset(
+                                    _dragDirection * (1 - progress) * 18,
+                                    0,
+                                  ),
+                                  child: _buildSlideLayer(
+                                    index: targetIndex,
+                                    entrance:
+                                        const AlwaysStoppedAnimation<double>(
+                                          1.0,
+                                        ),
                                   ),
                                 ),
                               ),
-                              _OnboardingFooter(
-                                index: _current,
-                                total: _slides.length,
-                                dark: active.dark,
-                                ambient: _ambientController,
-                                onStart: _finish,
-                                onNext: _advanceWithCue,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -459,34 +460,88 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _buildLiquidWave(_OnboardingSlide active) {
-    final hideAtRest =
-        active.dark && _dragProgress <= 0.0001 && _dragDirection == 0;
-    if (hideAtRest) return const SizedBox.shrink();
+  /// Builds a complete, self-contained onboarding slide (background, header,
+  /// content, and footer). Rendering every slide with all of its chrome lets
+  /// the incoming slide reveal cleanly over the outgoing one.
+  Widget _buildSlideLayer({
+    required int index,
+    required Animation<double> entrance,
+  }) {
+    final slide = _slides[index];
 
-    Color fillColor = active.waveColor;
-    if (_dragDirection == 1 && _current < _slides.length - 1) {
-      fillColor = _slides[_current + 1].background;
-    } else if (_dragDirection == -1 && _current > 0) {
-      fillColor = _slides[_current - 1].background;
-    }
-
-    return AnimatedBuilder(
-      animation: _ambientController,
-      builder: (context, _) {
-        final ambientT = _ambientController.value;
-        final breathe =
-            16 + math.sin(ambientT * math.pi * 4) * 3.5 * (1 - ambientT);
-        return CustomPaint(
-          painter: _LiquidWavePainter(
-            progress: _dragProgress,
-            direction: _dragDirection == 0 ? 1 : _dragDirection,
-            centerYFraction: _dragDirection == 0 ? 0.5 : _dragYFraction,
-            fillColor: fillColor,
-            breathe: breathe,
+    return KeyedSubtree(
+      key: ValueKey('slide-layer-$index'),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: slide.background),
+          if (!slide.dark)
+            AnimatedBuilder(
+              animation: _ambientController,
+              builder: (context, _) {
+                final ambientT = _ambientController.value;
+                final breathe =
+                    16 +
+                    math.sin(ambientT * math.pi * 4) * 3.5 * (1 - ambientT);
+                return CustomPaint(
+                  painter: _LiquidWavePainter(
+                    progress: 0,
+                    direction: 1,
+                    centerYFraction: 0.5,
+                    fillColor: slide.waveColor,
+                    breathe: breathe,
+                  ),
+                );
+              },
+            ),
+          SafeArea(
+            child: Column(
+              children: [
+                _OnboardingHeader(dark: slide.dark, onSkip: _finish),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.pageMargin,
+                      vertical: AppTheme.gutterLg,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _SlideContent(
+                                  slide: slide,
+                                  animation: entrance,
+                                  enterFromRight: _enterFromRight,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                _OnboardingFooter(
+                  index: index,
+                  total: _slides.length,
+                  dark: slide.dark,
+                  ambient: _ambientController,
+                  onStart: _finish,
+                  onNext: _advanceWithCue,
+                ),
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -550,7 +605,6 @@ class _OnboardingHeader extends StatelessWidget {
 
 class _SlideContent extends StatelessWidget {
   const _SlideContent({
-    super.key,
     required this.slide,
     required this.animation,
     required this.enterFromRight,
@@ -573,12 +627,11 @@ class _SlideContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final compact = screen.height < 700 || screen.width < 360;
-    final titleStyle = AppTheme.displayLargeMobile(
-      color: slide.titleColor,
-    ).copyWith(
-      fontSize: compact ? 26 : 30,
-      height: compact ? 32 / 26 : 36 / 30,
-    );
+    final titleStyle = AppTheme.displayLargeMobile(color: slide.titleColor)
+        .copyWith(
+          fontSize: compact ? 26 : 30,
+          height: compact ? 32 / 26 : 36 / 30,
+        );
     final bodyStyle = AppTheme.bodyLarge(color: slide.bodyColor).copyWith(
       fontSize: compact ? 15 : 16,
       height: compact ? 23 / 15 : 24 / 16,
@@ -658,11 +711,7 @@ class _SlideImageCard extends StatelessWidget {
   final _OnboardingSlide slide;
 
   static const _shadow = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x1A012D1D),
-      blurRadius: 20,
-      offset: Offset(0, 10),
-    ),
+    BoxShadow(color: Color(0x1A012D1D), blurRadius: 20, offset: Offset(0, 10)),
   ];
 
   @override
@@ -1121,8 +1170,99 @@ class _CtaReveal extends StatelessWidget {
   }
 }
 
-/// Paints the signature liquid curtain that sweeps across the onboarding stage
-/// when the user swipes between slides.
+/// Reveals the incoming onboarding slide along a liquid wave edge that sweeps
+/// from the swipe origin across the stage. The outgoing slide stays intact
+/// underneath, so content never overlaps or cross-fades awkwardly.
+class _CurtainRevealClipper extends CustomClipper<Path> {
+  const _CurtainRevealClipper({
+    required this.progress,
+    required this.direction,
+    required this.centerYFraction,
+  });
+
+  final double progress;
+  final int direction;
+  final double centerYFraction;
+
+  double _clamp(double value, double min, double max) {
+    if (max < min) return min;
+    return value.clamp(min, max).toDouble();
+  }
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 0 || h <= 0) return Path();
+
+    final p = progress.clamp(0.0, 1.0);
+    final cy = _clamp(centerYFraction * h, 96.0, h - 96.0);
+    final bulge = math.sin(p * math.pi) * 72.0;
+    final path = Path();
+
+    if (direction >= 0) {
+      // Next slide enters from the right edge and sweeps left.
+      final edgeX = w - p * (w + 144);
+      path
+        ..moveTo(w, 0)
+        ..lineTo(edgeX, 0)
+        ..cubicTo(
+          edgeX + bulge * 0.25,
+          cy - h * 0.2,
+          edgeX - bulge,
+          cy - 56,
+          edgeX - bulge,
+          cy,
+        )
+        ..cubicTo(
+          edgeX - bulge,
+          cy + 56,
+          edgeX + bulge * 0.25,
+          cy + h * 0.2,
+          edgeX,
+          h,
+        )
+        ..lineTo(w, h)
+        ..close();
+    } else {
+      // Previous slide enters from the left edge and sweeps right.
+      final edgeX = -144 + p * (w + 144);
+      path
+        ..moveTo(0, 0)
+        ..lineTo(edgeX, 0)
+        ..cubicTo(
+          edgeX - bulge * 0.25,
+          cy - h * 0.2,
+          edgeX + bulge,
+          cy - 56,
+          edgeX + bulge,
+          cy,
+        )
+        ..cubicTo(
+          edgeX + bulge,
+          cy + 56,
+          edgeX - bulge * 0.25,
+          cy + h * 0.2,
+          edgeX,
+          h,
+        )
+        ..lineTo(0, h)
+        ..close();
+    }
+
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _CurtainRevealClipper oldClipper) {
+    return oldClipper.progress != progress ||
+        oldClipper.direction != direction ||
+        oldClipper.centerYFraction != centerYFraction;
+  }
+}
+
+/// Paints the signature liquid curtain accent that rests along the edge of
+/// each light onboarding slide.
 class _LiquidWavePainter extends CustomPainter {
   const _LiquidWavePainter({
     required this.progress,

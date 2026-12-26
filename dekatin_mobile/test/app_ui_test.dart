@@ -41,10 +41,7 @@ void main() {
 
     await tester.drag(find.byType(OnboardingScreen), const Offset(-320, 0));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Pantau lokasinya langsung di peta.'),
-      findsOneWidget,
-    );
+    expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
     expect(find.text('POSISI REAL-TIME'), findsOneWidget);
     expect(find.byType(OnboardingRadarMap), findsNothing);
 
@@ -55,6 +52,97 @@ void main() {
     expect(find.text('Mulai Cari Pedagang'), findsOneWidget);
     expect(find.text('Permintaan tunggu'), findsOneWidget);
     expect(find.text('Pedagang bersedia menunggu'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Onboarding curtain reveals incoming slide over the previous one',
+    (tester) async {
+      final storage = await _fakeStorage();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [tokenStorageProvider.overrideWithValue(storage)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const OnboardingScreen(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      const revealKey = ValueKey('onboarding-curtain-reveal');
+      expect(find.byKey(revealKey), findsNothing);
+
+      // Forward drag: slide 2 is revealed on top of slide 1.
+      final forward = await tester.startGesture(
+        tester.getCenter(find.byType(OnboardingScreen)),
+      );
+      await forward.moveBy(const Offset(-180, 0));
+      await tester.pump();
+      expect(find.byKey(revealKey), findsOneWidget);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      await forward.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(revealKey), findsNothing);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsNothing);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      // Reverse swipe: slide 1 enters on top of slide 2.
+      final backward = await tester.startGesture(
+        tester.getCenter(find.byType(OnboardingScreen)),
+      );
+      await backward.moveBy(const Offset(60, 0));
+      await tester.pump();
+      await backward.moveBy(const Offset(120, 0));
+      await tester.pump();
+      expect(find.byKey(revealKey), findsOneWidget);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsOneWidget);
+
+      await backward.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(revealKey), findsNothing);
+      expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+      expect(find.text('Pantau lokasinya langsung di peta.'), findsNothing);
+      expect(find.byType(OnboardingRadarMap), findsOneWidget);
+    },
+  );
+
+  testWidgets('Onboarding cancels a partial swipe without changing slide', (
+    tester,
+  ) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(OnboardingScreen)),
+    );
+    await gesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('onboarding-curtain-reveal')),
+      findsOneWidget,
+    );
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.byKey(const ValueKey('onboarding-curtain-reveal')),
+      findsNothing,
+    );
+    expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+    expect(find.text('Pantau lokasinya langsung di peta.'), findsNothing);
   });
 
   testWidgets('Login validates empty inputs', (tester) async {

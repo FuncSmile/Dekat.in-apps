@@ -1,6 +1,7 @@
 target/
 .env
 uploads/
+releases/
 *.log
 .git/
 deploy/

@@ -8,6 +8,8 @@ import 'package:dekatin_mobile/app.dart';
 import 'package:dekatin_mobile/core/network/token_storage.dart';
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
+import 'package:dekatin_mobile/core/update/app_update_models.dart';
+import 'package:dekatin_mobile/core/widgets/app_update_dialog.dart';
 import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/data/models/extra_models.dart';
 import 'package:dekatin_mobile/data/models/location_models.dart';
@@ -598,6 +600,141 @@ void main() {
 
       expect(find.text('Bakso Pak Budi'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Optional AppUpdateDialog renders cleanly on 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var dismissed = false;
+    String? launchedUrl;
+    const info = AppUpdateInfo(
+      latestVersion: '1.1.0',
+      minSupportedVersion: '1.0.0',
+      forceUpdate: false,
+      androidUrl: 'https://dekat.in/download/android',
+      iosUrl: '',
+      releaseNotes: 'Tampilan baru lebih cepat dan stabil.',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WorkspaceTheme.light(),
+        home: Scaffold(
+          body: AppUpdateDialog(
+            currentVersion: '1.0.0',
+            info: info,
+            isForced: false,
+            onDismiss: () => dismissed = true,
+            onLaunchUrl: (url) async => launchedUrl = url,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('VERSI BARU TERSEDIA'), findsOneWidget);
+    expect(find.text('v1.0.0'), findsOneWidget);
+    expect(find.text('v1.1.0'), findsOneWidget);
+    expect(find.text('Tampilan baru lebih cepat dan stabil.'), findsOneWidget);
+    expect(find.text('Update Sekarang'), findsOneWidget);
+    expect(find.text('Nanti Saja'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Update Sekarang'));
+    await tester.pumpAndSettle();
+    expect(launchedUrl, 'https://dekat.in/download/android');
+
+    await tester.tap(find.text('Nanti Saja'));
+    await tester.pumpAndSettle();
+    expect(dismissed, isTrue);
+  });
+
+  testWidgets('Force AppUpdateDialog hides dismiss action on 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const info = AppUpdateInfo(
+      latestVersion: '2.0.0',
+      minSupportedVersion: '2.0.0',
+      forceUpdate: true,
+      androidUrl: 'https://dekat.in/download/android',
+      iosUrl: '',
+      releaseNotes: 'Pembaruan keamanan wajib untuk melanjutkan.',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WorkspaceTheme.light(),
+        home: const Scaffold(
+          body: AppUpdateDialog(
+            currentVersion: '1.0.0',
+            info: info,
+            isForced: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('PEMBARUAN WAJIB'), findsOneWidget);
+    expect(find.text('Update Sekarang'), findsOneWidget);
+    expect(find.text('Nanti Saja'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'AppUpdateDialog resolves relative backend URL and shows size and SHA-256 on 360x640',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      String? launchedUrl;
+      const info = AppUpdateInfo(
+        latestVersion: '1.3.0',
+        minSupportedVersion: '1.0.0',
+        forceUpdate: false,
+        androidUrl: '/api/v1/app/download/android',
+        iosUrl: '',
+        apkSha256: 'abcdef0123456789abcdef0123456789',
+        apkSizeBytes: 19293798,
+        releaseNotes: 'Unduhan aman langsung dari backend Dekat.in.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WorkspaceTheme.light(),
+          home: Scaffold(
+            body: AppUpdateDialog(
+              currentVersion: '1.0.0',
+              info: info,
+              isForced: false,
+              resolveUrl: (u) => u.startsWith('/') ? 'https://api.dekat.in$u' : u,
+              onLaunchUrl: (url) async => launchedUrl = url,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('18.4 MB'), findsOneWidget);
+      expect(find.text('SHA-256: abcdef012345…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Update Sekarang'));
+      await tester.pumpAndSettle();
+      expect(launchedUrl, 'https://api.dekat.in/api/v1/app/download/android');
     },
   );
 }

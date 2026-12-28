@@ -5,6 +5,7 @@
 .env.*
 !.env.example
 !.env.*.example
+!.env.deploy.example
 *.pem
 *.key
 *.p12
@@ -20,6 +21,10 @@ GoogleService-Info.plist
 target/
 **/*.rs.bk
 uploads/
+backups/
+dekatin-backend/releases/*.apk
+dekatin-backend/releases/*.tmp
+dekatin-backend/releases/latest.json
 *.log
 
 # =========================

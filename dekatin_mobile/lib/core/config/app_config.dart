@@ -8,6 +8,10 @@ class AppConfig {
     this.apiBaseUrl = const String.fromEnvironment('API_BASE_URL') != ''
         ? const String.fromEnvironment('API_BASE_URL')
         : (kIsWeb ? 'http://localhost:8080' : 'http://10.0.2.2:8080'),
+    this.appVersion = const String.fromEnvironment(
+      'APP_VERSION',
+      defaultValue: '1.0.0',
+    ),
     this.defaultLatitude = -6.200000,
     this.defaultLongitude = 106.816666,
     this.defaultRadiusMeters = 500,
@@ -15,6 +19,7 @@ class AppConfig {
   });
 
   final String apiBaseUrl;
+  final String appVersion;
   final double defaultLatitude;
   final double defaultLongitude;
   final double defaultRadiusMeters;

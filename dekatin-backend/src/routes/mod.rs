@@ -1,3 +1,4 @@
+pub mod app_version;
 pub mod health;
 
 use axum::http::{header, HeaderValue, Method};
@@ -50,6 +51,7 @@ use crate::modules::{
     admin, auth, categories, favorites, locations, notifications, reports, requests, reviews,
     roles, schedules, users, vendors,
 };
+use crate::routes::app_version::{download_android_apk, get_app_version, AppVersionResponse};
 use crate::routes::health::{health_check, HealthResponse};
 use crate::state::AppState;
 use crate::websocket;
@@ -84,6 +86,8 @@ impl Modify for SecurityAddon {
     modifiers(&SecurityAddon),
     paths(
         health::health_check,
+        app_version::get_app_version,
+        app_version::download_android_apk,
         auth::handler::register,
         auth::handler::login,
         auth::handler::refresh,
@@ -148,7 +152,9 @@ impl Modify for SecurityAddon {
     components(
         schemas(
             HealthResponse,
+            AppVersionResponse,
             ApiResponse<HealthResponse>,
+            ApiResponse<AppVersionResponse>,
             ApiResponse<AuthResponse>,
             ApiResponse<UserProfileResponse>,
             ApiResponse<UserRolesResponse>,
@@ -277,6 +283,8 @@ pub fn create_router(state: AppState) -> Router {
 
     let api_v1 = Router::new()
         .route("/health", get(health_check))
+        .route("/app/version", get(get_app_version))
+        .route("/app/download/android", get(download_android_apk))
         .nest("/auth", auth::router())
         .nest("/users", users::router())
         .nest("/categories", categories::router())

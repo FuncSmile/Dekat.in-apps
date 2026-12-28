@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dekatin_mobile/core/config/app_config.dart';
+import 'package:dekatin_mobile/core/update/app_update_models.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
 import 'package:dekatin_mobile/data/models/location_models.dart';
 import 'package:dekatin_mobile/data/models/request_models.dart';
@@ -92,6 +93,75 @@ void main() {
       expect(page.items.length, 1);
       expect(page.items.first.isPending, isTrue);
       expect(page.totalItems, 1);
+    });
+  });
+
+  group('AppUpdate', () {
+    test('compareSemVer compares semantic versions numerically', () {
+      expect(compareSemVer('1.0.0', '1.1.0'), lessThan(0));
+      expect(compareSemVer('1.2.0', '1.10.0'), lessThan(0));
+      expect(compareSemVer('v1.2.3+5', '1.2.3'), 0);
+      expect(compareSemVer('2.0.0', '1.9.9'), greaterThan(0));
+    });
+
+    test('AppUpdateInfo evaluates none, optional, and forced states', () {
+      const upToDateInfo = AppUpdateInfo(
+        latestVersion: '1.0.0',
+        minSupportedVersion: '1.0.0',
+        forceUpdate: false,
+        androidUrl: 'https://example.com/app.apk',
+        iosUrl: '',
+        releaseNotes: 'Up to date',
+      );
+      expect(upToDateInfo.evaluate('1.0.0'), AppUpdateUrgency.none);
+
+      const optionalInfo = AppUpdateInfo(
+        latestVersion: '1.2.0',
+        minSupportedVersion: '1.0.0',
+        forceUpdate: false,
+        androidUrl: 'https://example.com/app.apk',
+        iosUrl: '',
+        releaseNotes: 'Fitur baru',
+      );
+      expect(optionalInfo.evaluate('1.0.0'), AppUpdateUrgency.optional);
+
+      const forcedByFlagInfo = AppUpdateInfo(
+        latestVersion: '1.2.0',
+        minSupportedVersion: '1.0.0',
+        forceUpdate: true,
+        androidUrl: 'https://example.com/app.apk',
+        iosUrl: '',
+        releaseNotes: 'Perbaikan kritis',
+      );
+      expect(forcedByFlagInfo.evaluate('1.0.0'), AppUpdateUrgency.forced);
+
+      const forcedByMinInfo = AppUpdateInfo(
+        latestVersion: '1.5.0',
+        minSupportedVersion: '1.2.0',
+        forceUpdate: false,
+        androidUrl: 'https://example.com/app.apk',
+        iosUrl: '',
+        releaseNotes: 'Versi lama tidak didukung',
+      );
+      expect(forcedByMinInfo.evaluate('1.1.0'), AppUpdateUrgency.forced);
+      expect(forcedByMinInfo.evaluate('1.2.0'), AppUpdateUrgency.optional);
+    });
+
+    test('AppUpdateInfo.fromJson parses apk metadata and formats size', () {
+      final info = AppUpdateInfo.fromJson({
+        'latest_version': '1.3.0',
+        'build_number': 7,
+        'min_supported_version': '1.1.0',
+        'force_update': false,
+        'android_url': '/api/v1/app/download/android',
+        'ios_url': '',
+        'apk_sha256': '0123456789abcdef0123456789abcdef',
+        'apk_size_bytes': 19293798,
+        'release_notes': 'Unduhan langsung dari backend.',
+      });
+      expect(info.buildNumber, 7);
+      expect(info.apkSha256, '0123456789abcdef0123456789abcdef');
+      expect(info.formattedSize, '18.4 MB');
     });
   });
 }

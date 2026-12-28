@@ -211,6 +211,15 @@ mod tests {
             admin_seed_email: None,
             admin_seed_password: None,
             admin_seed_name: "Super Admin Dekat.in".to_string(),
+            mobile_latest_version: "1.0.0".to_string(),
+            mobile_min_supported_version: "1.0.0".to_string(),
+            mobile_force_update: false,
+            mobile_update_url_android: String::new(),
+            mobile_update_url_ios: String::new(),
+            mobile_release_notes: "Perbaikan performa dan pembaruan tampilan terbaru Dekat.in."
+                .to_string(),
+            releases_dir: "./releases".to_string(),
+            app_public_base_url: None,
         }
     }
 

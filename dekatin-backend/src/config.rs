@@ -95,6 +95,16 @@ pub struct Config {
     pub admin_seed_email: Option<String>,
     pub admin_seed_password: Option<String>,
     pub admin_seed_name: String,
+
+    pub mobile_latest_version: String,
+    pub mobile_min_supported_version: String,
+    pub mobile_force_update: bool,
+    pub mobile_update_url_android: String,
+    pub mobile_update_url_ios: String,
+    pub mobile_release_notes: String,
+
+    pub releases_dir: String,
+    pub app_public_base_url: Option<String>,
 }
 
 impl Config {
@@ -164,6 +174,25 @@ impl Config {
         let admin_seed_name = optional_non_empty_var("ADMIN_SEED_NAME")
             .unwrap_or_else(|| "Super Admin Dekat.in".to_string());
 
+        let mobile_latest_version =
+            optional_non_empty_var("MOBILE_LATEST_VERSION").unwrap_or_else(|| "1.0.0".to_string());
+        let mobile_min_supported_version = optional_non_empty_var("MOBILE_MIN_SUPPORTED_VERSION")
+            .unwrap_or_else(|| "1.0.0".to_string());
+        let mobile_force_update = parse_bool_var("MOBILE_FORCE_UPDATE", false)?;
+        let mobile_update_url_android =
+            optional_non_empty_var("MOBILE_UPDATE_URL_ANDROID").unwrap_or_default();
+        let mobile_update_url_ios =
+            optional_non_empty_var("MOBILE_UPDATE_URL_IOS").unwrap_or_default();
+        let mobile_release_notes =
+            optional_non_empty_var("MOBILE_RELEASE_NOTES").unwrap_or_else(|| {
+                "Perbaikan performa dan pembaruan tampilan terbaru Dekat.in.".to_string()
+            });
+
+        let releases_dir =
+            optional_non_empty_var("RELEASES_DIR").unwrap_or_else(|| "./releases".to_string());
+        let app_public_base_url = optional_non_empty_var("APP_PUBLIC_BASE_URL")
+            .map(|u| u.trim_end_matches('/').to_string());
+
         let config = Self {
             app_env,
             app_host,
@@ -192,6 +221,14 @@ impl Config {
             admin_seed_email,
             admin_seed_password,
             admin_seed_name,
+            mobile_latest_version,
+            mobile_min_supported_version,
+            mobile_force_update,
+            mobile_update_url_android,
+            mobile_update_url_ios,
+            mobile_release_notes,
+            releases_dir,
+            app_public_base_url,
         };
 
         config.validate()?;
@@ -421,7 +458,27 @@ mod tests {
             admin_seed_email: None,
             admin_seed_password: None,
             admin_seed_name: "Super Admin Dekat.in".to_string(),
+            mobile_latest_version: "1.0.0".to_string(),
+            mobile_min_supported_version: "1.0.0".to_string(),
+            mobile_force_update: false,
+            mobile_update_url_android: String::new(),
+            mobile_update_url_ios: String::new(),
+            mobile_release_notes: "Perbaikan performa dan pembaruan tampilan terbaru Dekat.in."
+                .to_string(),
+            releases_dir: "./releases".to_string(),
+            app_public_base_url: None,
         }
+    }
+
+    #[test]
+    fn mobile_version_defaults_are_valid() {
+        let cfg = valid_config();
+        assert_eq!(cfg.mobile_latest_version, "1.0.0");
+        assert_eq!(cfg.mobile_min_supported_version, "1.0.0");
+        assert!(!cfg.mobile_force_update);
+        assert!(cfg.mobile_update_url_android.is_empty());
+        assert!(cfg.mobile_update_url_ios.is_empty());
+        assert!(!cfg.mobile_release_notes.is_empty());
     }
 
     #[test]

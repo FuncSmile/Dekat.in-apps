@@ -8,6 +8,7 @@ import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
 import 'package:dekatin_mobile/core/widgets/section_header.dart';
 import 'package:dekatin_mobile/core/widgets/status_pill.dart';
 import 'package:dekatin_mobile/core/widgets/workspace_avatar.dart';
+import 'package:dekatin_mobile/providers/app_update_provider.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 import 'package:dekatin_mobile/providers/vendor_providers.dart';
@@ -306,6 +307,35 @@ class CustomerProfileScreen extends ConsumerWidget {
                   title: 'Notifikasi',
                   subtitle: 'Lihat kabar permintaan dan pedagang',
                   onTap: () => context.push('/notifications'),
+                ),
+                const Divider(height: 1),
+                _ProfileMenuTile(
+                  icon: Icons.system_update_outlined,
+                  title: 'Cek Pembaruan',
+                  subtitle: 'Versi saat ini v${config.appVersion}',
+                  onTap: () async {
+                    final result = await ref
+                        .read(appUpdateProvider.notifier)
+                        .checkForUpdate(manual: true);
+                    if (!context.mounted) return;
+                    if (result == ManualCheckResult.upToDate) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Aplikasi sudah versi terbaru (v${config.appVersion}).',
+                          ),
+                        ),
+                      );
+                    } else if (result == ManualCheckResult.failed) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Gagal memeriksa pembaruan. Coba lagi nanti.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
                 ),
               ],
             ),

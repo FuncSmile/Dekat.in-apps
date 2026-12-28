@@ -3,6 +3,9 @@ FROM rust:1-bookworm AS builder
 
 WORKDIR /app
 
+ARG CARGO_BUILD_JOBS=2
+ENV CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS
+
 COPY Cargo.toml Cargo.lock* ./
 COPY migrations ./migrations
 COPY src ./src
@@ -22,7 +25,8 @@ WORKDIR /app
 COPY --from=builder /app/target/release/dekatin-backend /usr/local/bin/dekatin-backend
 COPY --from=builder /app/migrations ./migrations
 
-RUN chown -R dekatin:dekatin /app
+RUN mkdir -p /app/uploads /app/releases \
+    && chown -R dekatin:dekatin /app
 
 USER dekatin
 

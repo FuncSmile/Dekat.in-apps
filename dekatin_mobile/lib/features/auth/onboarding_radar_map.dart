@@ -81,6 +81,11 @@ class _OnboardingRadarMapState extends State<OnboardingRadarMap>
                   size.height * 0.42,
                 );
                 final pinPulse = (math.sin(t * math.pi * 2 * 3) + 1) / 2;
+                final maxDist = math.max(1.0, minSide * 0.85);
+                final normalizedDist = ((routePoint - homeCenter).distance /
+                        maxDist)
+                    .clamp(0.0, 1.0);
+                final distanceMeters = (80 + normalizedDist * 140).round();
 
                 return Stack(
                   clipBehavior: Clip.hardEdge,
@@ -96,6 +101,7 @@ class _OnboardingRadarMapState extends State<OnboardingRadarMap>
                           progress: t,
                           route: route,
                           cartCenter: routePoint,
+                          homeCenter: homeCenter,
                           radarRadius: minSide * 0.24,
                         ),
                       ),
@@ -114,6 +120,11 @@ class _OnboardingRadarMapState extends State<OnboardingRadarMap>
                       left: 10,
                       top: 10,
                       child: _RadarStatusChip(progress: t),
+                    ),
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: _LiveDistancePill(distanceMeters: distanceMeters),
                     ),
                   ],
                 );
@@ -375,17 +386,43 @@ class _MapMotionPainter extends CustomPainter {
     required this.progress,
     required this.route,
     required this.cartCenter,
+    required this.homeCenter,
     required this.radarRadius,
   });
 
   final double progress;
   final Path route;
   final Offset cartCenter;
+  final Offset homeCenter;
   final double radarRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide <= 0) return;
+
+    // Subtle rotating radar sweep cone centered on the user's home pin.
+    final sweepRadius = math.max(size.width, size.height) * 0.42;
+    final sweepRect = Rect.fromCircle(center: homeCenter, radius: sweepRadius);
+    final sweepAngle = progress * math.pi * 2 * 2;
+    canvas.save();
+    canvas.translate(homeCenter.dx, homeCenter.dy);
+    canvas.rotate(sweepAngle);
+    canvas.translate(-homeCenter.dx, -homeCenter.dy);
+    canvas.drawCircle(
+      homeCenter,
+      sweepRadius,
+      Paint()
+        ..shader = SweepGradient(
+          startAngle: 0,
+          endAngle: math.pi * 0.55,
+          colors: [
+            OnboardingTheme.accent.withValues(alpha: 0.0),
+            OnboardingTheme.accent.withValues(alpha: 0.16),
+          ],
+          stops: const [0.0, 1.0],
+        ).createShader(sweepRect),
+    );
+    canvas.restore();
 
     // Soft lift under the dashed route.
     canvas.drawPath(
@@ -445,6 +482,7 @@ class _MapMotionPainter extends CustomPainter {
   bool shouldRepaint(covariant _MapMotionPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.cartCenter != cartCenter ||
+        oldDelegate.homeCenter != homeCenter ||
         oldDelegate.route != route ||
         oldDelegate.radarRadius != radarRadius;
   }
@@ -467,9 +505,9 @@ class _MovingCartMarker extends StatelessWidget {
           border: Border.all(color: OnboardingTheme.accent, width: 1.6),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x2E012D1D),
-              blurRadius: 10,
-              offset: Offset(0, 4),
+              color: Color(0x36012D1D),
+              blurRadius: 12,
+              offset: Offset(0, 5),
             ),
           ],
         ),
@@ -576,9 +614,9 @@ class _RadarStatusChip extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1A012D1D),
-            blurRadius: 8,
-            offset: Offset(0, 3),
+            color: Color(0x22012D1D),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -600,7 +638,64 @@ class _RadarStatusChip extends StatelessWidget {
           Text(
             'Radar aktif',
             style: OnboardingTheme.labelSmall(color: OnboardingTheme.primary)
-                .copyWith(fontSize: 10, letterSpacing: 0.2, height: 1.1),
+                .copyWith(fontSize: 10.5, letterSpacing: 0.2, height: 1.1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveDistancePill extends StatelessWidget {
+  const _LiveDistancePill({required this.distanceMeters});
+
+  final int distanceMeters;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: OnboardingTheme.surfaceContainerLowest.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+        border: Border.all(
+          color: OnboardingTheme.outlineVariant.withValues(alpha: 0.72),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24012D1D),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.near_me_rounded,
+            size: 12,
+            color: OnboardingTheme.accent,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            'Bakso Pak Budi',
+            style: OnboardingTheme.labelSmall(color: OnboardingTheme.primary)
+                .copyWith(fontSize: 10.5, letterSpacing: 0, height: 1.1),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: OnboardingTheme.accentContainer,
+              borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+            ),
+            child: Text(
+              '$distanceMeters m',
+              style: OnboardingTheme.monoSmall(
+                color: OnboardingTheme.onAccentContainer,
+              ).copyWith(fontSize: 10, height: 1.1),
+            ),
           ),
         ],
       ),

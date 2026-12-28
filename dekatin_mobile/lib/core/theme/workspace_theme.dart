@@ -2,47 +2,54 @@ import 'package:material_ui/material_ui.dart';
 
 /// Design system for the post-login customer and vendor workspaces.
 ///
-/// Built from the Dekat.in neighborhood street-radar language: deep moss
-/// primary ink, terracotta cart accents, warm paper bands, hairline cards, and
-/// editorial serif headings paired with Karla UI copy and JetBrains Mono data.
+/// Built in a monochrome architectural + electric-lime radar language:
+/// alabaster surfaces, hairline borders, solid obsidian charcoal actions,
+/// glowing lime map signals, Plus Jakarta Sans UI typography, and JetBrains
+/// Mono telemetry values.
 ///
-/// Pre-login screens (splash, onboarding, login, register) keep using
-/// [AppTheme] so the three-slide onboarding stays untouched.
+/// Pre-login screens (splash, onboarding, login, register) keep their own
+/// dedicated themes untouched.
 class WorkspaceTheme {
-  static const String displayFontFamily = 'SourceSerif4';
-  static const String fontFamily = 'Karla';
-  static const String bodyFontFamily = 'Karla';
+  static const String displayFontFamily = 'PlusJakartaSans';
+  static const String fontFamily = 'PlusJakartaSans';
+  static const String bodyFontFamily = 'PlusJakartaSans';
   static const String monoFontFamily = 'JetBrainsMono';
 
   // Brand & action colors.
-  static const Color primary = Color(0xFF012D1D);
-  static const Color primaryContainer = Color(0xFF1B4332);
+  static const Color primary = Color(0xFF171917);
+  static const Color primaryContainer = Color(0xFF262926);
   static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color onPrimaryContainer = Color(0xFFCFFBE2);
-  static const Color primaryLight = Color(0xFFD5E7DB);
-  static const Color accent = Color(0xFFC2512D);
-  static const Color onAccent = Color(0xFFFFFFFF);
-  static const Color accentContainer = Color(0xFFFDE8E1);
-  static const Color onAccentContainer = Color(0xFF6E2510);
+  static const Color onPrimaryContainer = Color(0xFFD5E6C3);
+  static const Color primaryLight = Color(0xFFE9EBE7);
 
-  // Stationery neutrals.
-  static const Color warmBand = Color(0xFFF5F1E6);
-  static const Color warmBandStrong = Color(0xFFEDE5D4);
-  static const Color surface = Color(0xFFF9FAF6);
-  static const Color surfaceLow = Color(0xFFF3F4F1);
+  // Signature electric-lime radar signal.
+  static const Color lime = Color(0xFFB5E849);
+  static const Color limeInk = Color(0xFF3B6607);
+  static const Color limeSoft = Color(0xFFEBF7D0);
+
+  static const Color accent = lime;
+  static const Color onAccent = Color(0xFF141714);
+  static const Color accentContainer = limeSoft;
+  static const Color onAccentContainer = Color(0xFF284805);
+
+  // Architectural neutrals.
+  static const Color warmBand = Color(0xFFEFEFED);
+  static const Color warmBandStrong = Color(0xFFE4E6E2);
+  static const Color surface = Color(0xFFF5F6F4);
+  static const Color surfaceLow = Color(0xFFECEEEB);
   static const Color surfaceContainerLowest = Color(0xFFFFFFFF);
-  static const Color cardBorder = Color(0xFFC1C8C2);
-  static const Color outlineVariant = Color(0xFFC1C8C2);
-  static const Color textPrimary = Color(0xFF1A1C1A);
-  static const Color textSecondary = Color(0xFF414844);
-  static const Color textMuted = Color(0xFF717973);
+  static const Color cardBorder = Color(0xFFE1E3DF);
+  static const Color outlineVariant = Color(0xFFE1E3DF);
+  static const Color textPrimary = Color(0xFF141614);
+  static const Color textSecondary = Color(0xFF555955);
+  static const Color textMuted = Color(0xFF838882);
 
   // Supporting tones.
-  static const Color secondaryContainer = Color(0xFFD5E7DB);
-  static const Color onSecondaryContainer = Color(0xFF101E17);
-  static const Color success = Color(0xFF1F6E43);
-  static const Color successContainer = Color(0xFFD6F2E1);
-  static const Color onSuccessContainer = Color(0xFF0B3B21);
+  static const Color secondaryContainer = Color(0xFFE8EAE6);
+  static const Color onSecondaryContainer = Color(0xFF171917);
+  static const Color success = limeInk;
+  static const Color successContainer = limeSoft;
+  static const Color onSuccessContainer = Color(0xFF244204);
   static const Color warning = Color(0xFFB45309);
   static const Color warningContainer = Color(0xFFFEF3C7);
   static const Color onWarningContainer = Color(0xFF78350F);
@@ -337,15 +344,13 @@ class WorkspaceTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(52),
           backgroundColor: primary,
           foregroundColor: onPrimary,
-          disabledBackgroundColor: outlineVariant.withValues(alpha: 0.5),
+          disabledBackgroundColor: outlineVariant.withValues(alpha: 0.6),
           disabledForegroundColor: textMuted,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusMd),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+          shape: const StadiumBorder(),
           textStyle: labelLarge(),
         ),
       ),
@@ -354,11 +359,9 @@ class WorkspaceTheme {
           minimumSize: const Size.fromHeight(48),
           foregroundColor: primary,
           backgroundColor: surfaceContainerLowest,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           side: const BorderSide(color: outlineVariant),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusMd),
-          ),
+          shape: const StadiumBorder(),
           textStyle: labelLarge(),
         ),
       ),

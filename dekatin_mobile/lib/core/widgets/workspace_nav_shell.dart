@@ -47,7 +47,7 @@ class WorkspaceNavShell extends StatelessWidget {
             borderRadius: BorderRadius.circular(WorkspaceTheme.radiusFull),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.13),
+                color: Colors.black.withValues(alpha: 0.10),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -55,12 +55,12 @@ class WorkspaceNavShell extends StatelessWidget {
           ),
           child: Material(
             color: WorkspaceTheme.surfaceContainerLowest,
-            shape: StadiumBorder(
+            shape: const StadiumBorder(
               side: BorderSide(color: WorkspaceTheme.outlineVariant),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(5),
               child: Row(
                 children: List.generate(items.length, (index) {
                   final item = items[index];

@@ -154,7 +154,7 @@ class _FavoriteVendorCard extends StatelessWidget {
             onPressed: onUnfavorite,
             icon: const Icon(
               Icons.favorite_rounded,
-              color: WorkspaceTheme.accent,
+              color: WorkspaceTheme.danger,
             ),
           ),
         ],

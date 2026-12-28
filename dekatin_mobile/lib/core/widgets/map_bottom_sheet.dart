@@ -23,15 +23,12 @@ class MapBottomSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: WorkspaceTheme.surfaceContainerLowest,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(WorkspaceTheme.radiusXl),
-        ),
-        border: Border.all(color: WorkspaceTheme.outlineVariant),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 28,
+            offset: const Offset(0, -8),
           ),
         ],
       ),
@@ -40,7 +37,7 @@ class MapBottomSheet extends StatelessWidget {
         children: [
           const SizedBox(height: 10),
           Container(
-            width: 44,
+            width: 40,
             height: 4,
             decoration: BoxDecoration(
               color: WorkspaceTheme.outlineVariant,

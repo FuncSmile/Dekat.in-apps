@@ -14,6 +14,7 @@ class OnboardingMeetingPointOverlay extends StatefulWidget {
     super.key,
     required this.frameWidth,
     required this.frameHeight,
+    this.isActive = true,
   });
 
   /// Width of the illustration card (excluding the offset plaque sliver).
@@ -21,6 +22,9 @@ class OnboardingMeetingPointOverlay extends StatefulWidget {
 
   /// Height of the illustration card (excluding overhang).
   final double frameHeight;
+
+  /// Whether Slide 3 is currently the settled active slide.
+  final bool isActive;
 
   @override
   State<OnboardingMeetingPointOverlay> createState() =>
@@ -53,8 +57,25 @@ class _OnboardingMeetingPointOverlayState
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduceMotion) {
       _controller.value = 1;
-    } else {
+    } else if (widget.isActive) {
       _controller.forward();
+    } else {
+      // Gentle preview frame while the liquid curtain is revealing Slide 3.
+      _controller.value = 0.42;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OnboardingMeetingPointOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      final reduceMotion =
+          MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (reduceMotion) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
     }
   }
 

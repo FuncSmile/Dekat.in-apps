@@ -8,6 +8,7 @@ class TokenStorage {
   static const _refreshTokenKey = 'dekatin_refresh_token';
   static const _onboardingKey = 'dekatin_onboarding_done';
   static const _activeModeKey = 'dekatin_active_mode';
+  static const _rememberedEmailKey = 'dekatin_remembered_email';
 
   final SharedPreferences _prefs;
 
@@ -15,6 +16,7 @@ class TokenStorage {
   String? get refreshToken => _prefs.getString(_refreshTokenKey);
   bool get onboardingCompleted => _prefs.getBool(_onboardingKey) ?? false;
   String get activeMode => _prefs.getString(_activeModeKey) ?? 'customer';
+  String? get rememberedEmail => _prefs.getString(_rememberedEmailKey);
 
   Future<void> saveTokens({
     required String accessToken,
@@ -35,5 +37,14 @@ class TokenStorage {
 
   Future<void> setActiveMode(String mode) async {
     await _prefs.setString(_activeModeKey, mode);
+  }
+
+  Future<void> setRememberedEmail(String? email) async {
+    final trimmed = email?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      await _prefs.remove(_rememberedEmailKey);
+    } else {
+      await _prefs.setString(_rememberedEmailKey, trimmed);
+    }
   }
 }

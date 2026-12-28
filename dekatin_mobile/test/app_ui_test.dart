@@ -8,13 +8,20 @@ import 'package:dekatin_mobile/app.dart';
 import 'package:dekatin_mobile/core/network/token_storage.dart';
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
+import 'package:dekatin_mobile/data/models/extra_models.dart';
+import 'package:dekatin_mobile/data/models/location_models.dart';
+import 'package:dekatin_mobile/data/models/vendor_models.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_live_map_showcase.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
 import 'package:dekatin_mobile/features/auth/register_screen.dart';
+import 'package:dekatin_mobile/features/customer/customer_home_screen.dart';
 import 'package:dekatin_mobile/features/customer/customer_shell.dart';
 import 'package:dekatin_mobile/features/vendor/vendor_shell.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
+import 'package:dekatin_mobile/providers/customer_providers.dart';
 
 Future<TokenStorage> _fakeStorage() async {
   SharedPreferences.setMockInitialValues({});
@@ -144,6 +151,106 @@ void main() {
     );
     expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
     expect(find.text('Pantau lokasinya langsung di peta.'), findsNothing);
+  });
+
+  testWidgets('Onboarding progress dots jump to Slide 3 and back to Slide 1', (
+    tester,
+  ) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(find.text('Lewati'), findsOneWidget);
+    expect(find.text('3 / 3'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Halaman 3'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Minta pedagang tunggu di titik temu.'), findsOneWidget);
+    expect(find.text('Lewati'), findsNothing);
+    expect(find.text('3 / 3'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Halaman 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 520));
+
+    expect(find.text('Temukan pedagang di sekitarmu.'), findsOneWidget);
+    expect(find.text('Lewati'), findsOneWidget);
+    expect(find.text('3 / 3'), findsNothing);
+  });
+
+  testWidgets('Onboarding Slide 2 interactive vendor pins update telemetry', (
+    tester,
+  ) async {
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+
+    await tester.tap(find.bySemanticsLabel('Halaman 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingLiveMapShowcase), findsOneWidget);
+    expect(find.text('Lewati'), findsOneWidget);
+    expect(find.text('Sayur Bu Siti'), findsOneWidget);
+    expect(find.text('85 m'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Bakso Mas Eko, 160 m'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bakso Mas Eko'), findsOneWidget);
+    expect(find.text('160 m'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Roti Hangat, 240 m'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Roti Hangat'), findsOneWidget);
+    expect(find.text('240 m'), findsOneWidget);
+  });
+
+  testWidgets('Onboarding fits cleanly on compact 360x640 viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.bySemanticsLabel('Halaman 2'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.bySemanticsLabel('Halaman 3'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Login validates empty inputs', (tester) async {
@@ -313,4 +420,222 @@ void main() {
 
     expect(find.text('Buat Akun Dekat.in'), findsOneWidget);
   });
+
+  testWidgets(
+    'Login screen shows modern hero, remembers email, opens forgot password sheet, and fits 360x640',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({
+        'dekatin_remembered_email': 'pelanggan@dekatin.id',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final storage = TokenStorage(prefs);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [tokenStorageProvider.overrideWithValue(storage)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selamat\nDatang'), findsOneWidget);
+      expect(find.text('Masuk ke Dekat.in'), findsOneWidget);
+      expect(find.text('Ingat saya'), findsOneWidget);
+      expect(find.text('Lupa password?'), findsOneWidget);
+      expect(find.text('pelanggan@dekatin.id'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Lupa password?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bantuan Lupa Password'), findsOneWidget);
+      expect(find.text('Mengerti'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Register screen shows modern hero and fits 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mulai\nSekarang!'), findsOneWidget);
+    expect(find.text('Buat Akun Dekat.in'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Radar HUD primitives render cleanly', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WorkspaceTheme.light(),
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(
+              children: [
+                SignalProgressBar(value: 0.65, trailingLabel: '120 m'),
+                SizedBox(height: 12),
+                Row(
+                  children: [
+                    CircularActionButton.dark(icon: Icons.chevron_right_rounded),
+                    SizedBox(width: 8),
+                    CircularActionButton.hud(icon: Icons.gps_fixed_rounded),
+                  ],
+                ),
+                SizedBox(height: 12),
+                LimeBeaconMarker(label: 'Bakso Mas Eko'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('120 m'), findsOneWidget);
+    expect(find.text('Bakso Mas Eko'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'CustomerShell with CustomerHomeScreen fits compact 360x640 viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final storage = await _fakeStorage();
+      final router = GoRouter(
+        initialLocation: '/home',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) => CustomerShell(navigationShell: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/home',
+                    builder: (_, _) => const CustomerHomeScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/map', builder: (_, _) => const Text('M')),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/fav', builder: (_, _) => const Text('F')),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/act', builder: (_, _) => const Text('A')),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/prof', builder: (_, _) => const Text('P')),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(storage),
+            categoriesProvider.overrideWith((_) async => const <VendorCategory>[]),
+            notificationsProvider.overrideWith(_EmptyNotificationsController.new),
+            nearbyDiscoveryProvider.overrideWith(_FakeNearbyDiscoveryController.new),
+          ],
+          child: MaterialApp.router(
+            theme: WorkspaceTheme.light(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('RADAR PEDAGANG AKTIF'), findsOneWidget);
+      expect(find.text('Buka Peta'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(
+        find.text('Bakso Pak Budi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bakso Pak Budi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _EmptyNotificationsController extends NotificationsController {
+  @override
+  AsyncValue<List<AppNotification>> build() =>
+      const AsyncData(<AppNotification>[]);
+
+  @override
+  Future<void> load() async {}
+}
+
+class _FakeNearbyDiscoveryController extends NearbyDiscoveryController {
+  @override
+  NearbyDiscoveryState build() => NearbyDiscoveryState(
+    latitude: -6.2,
+    longitude: 106.8,
+    radiusMeters: 500,
+    vendors: [
+      NearbyVendor(
+        vendorId: 'v-1',
+        businessName: 'Bakso Pak Budi',
+        categoryId: 'c-1',
+        categoryName: 'Makanan',
+        categorySlug: 'makanan',
+        latitude: -6.2005,
+        longitude: 106.8005,
+        distanceMeters: 120,
+        locationStatus: 'FRESH',
+        locationUpdatedAt: DateTime.now(),
+      ),
+    ],
+  );
+
+  @override
+  Future<void> locateAndLoad() async {}
+
+  @override
+  Future<void> loadNearby() async {}
 }

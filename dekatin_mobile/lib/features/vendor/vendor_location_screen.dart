@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
 import 'package:dekatin_mobile/core/widgets/map_bottom_sheet.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/core/widgets/state_views.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 import 'package:dekatin_mobile/providers/vendor_providers.dart';
@@ -37,11 +38,7 @@ class VendorLocationScreen extends ConsumerWidget {
                 FlutterMap(
                   options: MapOptions(initialCenter: center, initialZoom: 16),
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'id.dekatin.mobile',
-                    ),
+                    const MonochromeMapTileLayer(),
                     if (isActive)
                       MarkerLayer(
                         markers: [
@@ -49,47 +46,8 @@ class VendorLocationScreen extends ConsumerWidget {
                             point: center,
                             width: 72,
                             height: 72,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: WorkspaceTheme.accent.withValues(
-                                      alpha: 0.16,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: WorkspaceTheme.accent,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color:
-                                          WorkspaceTheme.surfaceContainerLowest,
-                                      width: 2.5,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.2,
-                                        ),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Icon(
-                                    Icons.storefront_rounded,
-                                    color: WorkspaceTheme.onAccent,
-                                    size: 20,
-                                  ),
-                                ),
-                              ],
+                            child: const Center(
+                              child: LimeBeaconMarker(size: 40),
                             ),
                           ),
                         ],

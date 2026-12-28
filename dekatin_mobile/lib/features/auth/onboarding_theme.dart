@@ -13,6 +13,7 @@ class OnboardingTheme {
 
   // Brand & action colors.
   static const Color primary = Color(0xFF012D1D);
+  static const Color darkSurfaceGlow = Color(0xFF0A402B);
   static const Color onPrimary = Color(0xFFFFFFFF);
   static const Color onPrimaryContainer = Color(0xFFCFFBE2);
   static const Color accent = Color(0xFFC2512D);
@@ -30,6 +31,8 @@ class OnboardingTheme {
   // Supporting tones.
   static const Color secondaryContainer = Color(0xFFD5E7DB);
   static const Color onSecondaryContainer = Color(0xFF101E17);
+  static const Color liveSuccess = Color(0xFF1F6E43);
+  static const Color liveSuccessContainer = Color(0xFFD6F2E1);
 
   // Radii.
   static const double radiusSm = 8;
@@ -46,6 +49,7 @@ class OnboardingTheme {
   static const double gutterXl = 24;
   static const double section = 32;
   static const double pageMargin = 16;
+  static const double pageMarginModern = 20;
 
   // Motion.
   static const Duration surfaceEnter = Duration(milliseconds: 240);

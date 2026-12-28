@@ -6,15 +6,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
-import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
 import 'package:dekatin_mobile/core/widgets/dekat_filter_chip.dart';
-import 'package:dekatin_mobile/core/widgets/map_bottom_sheet.dart';
-import 'package:dekatin_mobile/core/widgets/status_pill.dart';
-import 'package:dekatin_mobile/core/widgets/workspace_avatar.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/data/models/location_models.dart';
 import 'package:dekatin_mobile/providers/customer_providers.dart';
 
 const _radiusOptions = <double>[500, 1000, 3000, 5000];
+
+String _compactRadiusLabel(double meters) {
+  if (meters >= 1000) {
+    final km = meters / 1000;
+    return km == km.roundToDouble() ? '${km.toInt()}km' : '${km.toStringAsFixed(1)}km';
+  }
+  return '${meters.toInt()}m';
+}
 
 class CustomerMapScreen extends ConsumerStatefulWidget {
   const CustomerMapScreen({super.key});
@@ -25,6 +30,8 @@ class CustomerMapScreen extends ConsumerStatefulWidget {
 
 class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
   final _mapController = MapController();
+  bool _sheetExpanded = false;
+  bool _showSearch = false;
 
   @override
   void initState() {
@@ -45,11 +52,15 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
     final discovery = ref.watch(nearbyDiscoveryProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final vendors = discovery.filteredVendors;
-    final trayHeight = (MediaQuery.sizeOf(context).height * 0.27).clamp(
-      210.0,
-      244.0,
-    );
-    final trayListHeight = trayHeight - 72;
+    final screenH = MediaQuery.sizeOf(context).height;
+    final collapsedHeight = (screenH * 0.31).clamp(228.0, 276.0);
+    final expandedHeight = (screenH * 0.56).clamp(340.0, 480.0);
+    final sheetHeight = _sheetExpanded ? expandedHeight : collapsedHeight;
+    final radarCoverage = vendors.isEmpty
+        ? 0.0
+        : (vendors.where((v) => v.locationStatus == 'FRESH').length /
+                vendors.length)
+            .clamp(0.15, 1.0);
 
     return Scaffold(
       backgroundColor: WorkspaceTheme.surface,
@@ -62,18 +73,15 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
               initialZoom: 15.5,
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'id.dekatin.mobile',
-              ),
+              const MonochromeMapTileLayer(),
               CircleLayer(
                 circles: [
                   CircleMarker(
                     point: discovery.center,
                     radius: discovery.radiusMeters,
                     useRadiusInMeter: true,
-                    color: WorkspaceTheme.primary.withValues(alpha: 0.08),
-                    borderColor: WorkspaceTheme.primary.withValues(alpha: 0.38),
+                    color: WorkspaceTheme.lime.withValues(alpha: 0.14),
+                    borderColor: WorkspaceTheme.limeInk.withValues(alpha: 0.45),
                     borderStrokeWidth: 1.5,
                   ),
                 ],
@@ -82,28 +90,32 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
                 markers: [
                   Marker(
                     point: discovery.center,
-                    width: 44,
-                    height: 44,
+                    width: 48,
+                    height: 48,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: WorkspaceTheme.surfaceContainerLowest,
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: WorkspaceTheme.primary,
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.16),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        color: WorkspaceTheme.lime.withValues(alpha: 0.25),
                       ),
-                      child: const Icon(
-                        Icons.my_location_rounded,
-                        color: WorkspaceTheme.primary,
-                        size: 22,
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: WorkspaceTheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: WorkspaceTheme.lime,
+                            width: 3,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.24),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -112,8 +124,10 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
                       point: LatLng(vendor.latitude, vendor.longitude),
                       width: 128,
                       height: 76,
-                      child: _VendorMapMarker(
-                        vendor: vendor,
+                      child: LimeBeaconMarker(
+                        label: vendor.businessName,
+                        isFresh: vendor.locationStatus == 'FRESH',
+                        size: 32,
                         onTap: () =>
                             context.push('/vendor-detail/${vendor.vendorId}'),
                       ),
@@ -123,55 +137,195 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
               ),
             ],
           ),
+
+          // Top HUD bar: translucent summary pill + left radius rail + right circular buttons.
           SafeArea(
             bottom: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 WorkspaceTheme.pageMargin,
-                WorkspaceTheme.gutterMd,
+                WorkspaceTheme.gutterSm,
                 WorkspaceTheme.pageMargin,
                 0,
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _SearchPill(
-                    onChanged: ref
-                        .read(nearbyDiscoveryProvider.notifier)
-                        .setSearchQuery,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Left vertical radius rail.
+                      _RadiusRail(
+                        selectedRadius: discovery.radiusMeters,
+                        onSelect: (r) => ref
+                            .read(nearbyDiscoveryProvider.notifier)
+                            .setRadius(r),
+                      ),
+                      const SizedBox(width: 10),
+                      // Center translucent radar summary pill.
+                      Expanded(
+                        child: _RadarSummaryPill(
+                          vendorCount: vendors.length,
+                          radiusLabel: AppFormatters.formatDistance(
+                            discovery.radiusMeters,
+                          ),
+                          progress: radarCoverage,
+                          isLoading: discovery.isLoading,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Right vertical stack of circular HUD utility buttons.
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularActionButton.hud(
+                            icon: _showSearch
+                                ? Icons.close_rounded
+                                : Icons.search_rounded,
+                            tooltip: 'Cari pedagang',
+                            onPressed: () {
+                              setState(() => _showSearch = !_showSearch);
+                              if (!_showSearch) {
+                                ref
+                                    .read(nearbyDiscoveryProvider.notifier)
+                                    .setSearchQuery('');
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          CircularActionButton.hud(
+                            icon: Icons.gps_fixed_rounded,
+                            tooltip: 'Lokasi saya',
+                            onPressed: _locateMe,
+                          ),
+                          const SizedBox(height: 8),
+                          CircularActionButton.hud(
+                            icon: Icons.refresh_rounded,
+                            tooltip: 'Muat ulang',
+                            onPressed: () => ref
+                                .read(nearbyDiscoveryProvider.notifier)
+                                .loadNearby(),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: WorkspaceTheme.gutterSm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                  if (_showSearch) ...[
+                    const SizedBox(height: 10),
+                    _SearchPill(
+                      onChanged: ref
+                          .read(nearbyDiscoveryProvider.notifier)
+                          .setSearchQuery,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
+          // Two-height architectural rounded bottom sheet.
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: WorkspaceTheme.enterCurve,
+              height: sheetHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: WorkspaceTheme.surfaceContainerLowest,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(30),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 28,
+                    offset: const Offset(0, -8),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () =>
+                        setState(() => _sheetExpanded = !_sheetExpanded),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        WorkspaceTheme.pageMargin,
+                        10,
+                        WorkspaceTheme.pageMargin,
+                        10,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: WorkspaceTheme.outlineVariant,
+                              borderRadius: BorderRadius.circular(
+                                WorkspaceTheme.radiusFull,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Text(
+                                'Pedagang Sekitar',
+                                style: WorkspaceTheme.headlineMd(
+                                  color: WorkspaceTheme.textPrimary,
+                                ).copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: WorkspaceTheme.limeSoft,
+                                  borderRadius: BorderRadius.circular(
+                                    WorkspaceTheme.radiusFull,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${vendors.length}',
+                                  style: WorkspaceTheme.monoSmall(
+                                    color: WorkspaceTheme.limeInk,
+                                  ).copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Icon(
+                                _sheetExpanded
+                                    ? Icons.keyboard_arrow_down_rounded
+                                    : Icons.keyboard_arrow_up_rounded,
+                                color: WorkspaceTheme.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // Category segmented pills.
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: WorkspaceTheme.pageMargin,
+                      ),
                       children: [
-                        ..._radiusOptions.map(
-                          (r) => Padding(
-                            padding: const EdgeInsets.only(
-                              right: WorkspaceTheme.gutterSm,
-                            ),
-                            child: DekatFilterChip(
-                              label: AppFormatters.formatDistance(r),
-                              selected: discovery.radiusMeters == r,
-                              onSelected: (_) => ref
-                                  .read(nearbyDiscoveryProvider.notifier)
-                                  .setRadius(r),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 24,
-                          margin: const EdgeInsets.only(
-                            right: WorkspaceTheme.gutterSm,
-                          ),
-                          color: WorkspaceTheme.outlineVariant,
-                        ),
                         Padding(
-                          padding: const EdgeInsets.only(
-                            right: WorkspaceTheme.gutterSm,
-                          ),
+                          padding: const EdgeInsets.only(right: 8),
                           child: DekatFilterChip(
                             label: 'Semua',
                             selected: discovery.selectedCategoryId == null,
@@ -180,134 +334,206 @@ class _CustomerMapScreenState extends ConsumerState<CustomerMapScreen> {
                                 .setCategory(null),
                           ),
                         ),
-                        categoriesAsync.maybeWhen(
-                          data: (cats) => Row(
-                            children: cats
-                                .map(
-                                  (cat) => Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: WorkspaceTheme.gutterSm,
-                                    ),
-                                    child: DekatFilterChip(
-                                      label: cat.name,
-                                      selected:
-                                          discovery.selectedCategoryId ==
-                                          cat.id,
-                                      onSelected: (_) => ref
-                                          .read(
-                                            nearbyDiscoveryProvider.notifier,
-                                          )
-                                          .setCategory(cat.id),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
+                        ...categoriesAsync.maybeWhen(
+                          data: (cats) => cats.map(
+                            (cat) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: DekatFilterChip(
+                                label: cat.name,
+                                selected:
+                                    discovery.selectedCategoryId == cat.id,
+                                onSelected: (_) => ref
+                                    .read(nearbyDiscoveryProvider.notifier)
+                                    .setCategory(cat.id),
+                              ),
+                            ),
                           ),
-                          orElse: () => const SizedBox.shrink(),
+                          orElse: () => const <Widget>[],
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: WorkspaceTheme.outlineVariant),
+                  Expanded(
+                    child: vendors.isEmpty
+                        ? _EmptyTray(
+                            isLoading: discovery.isLoading,
+                            hasError: discovery.errorMessage != null,
+                            onRetry: () => ref
+                                .read(nearbyDiscoveryProvider.notifier)
+                                .loadNearby(),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(
+                              WorkspaceTheme.pageMargin,
+                              6,
+                              WorkspaceTheme.pageMargin,
+                              12,
+                            ),
+                            itemCount: vendors.length,
+                            separatorBuilder: (_, _) => const Divider(
+                              height: 1,
+                              color: WorkspaceTheme.outlineVariant,
+                            ),
+                            itemBuilder: (context, idx) {
+                              final vendor = vendors[idx];
+                              final proximity =
+                                  (1.0 -
+                                          (vendor.distanceMeters /
+                                              discovery.radiusMeters))
+                                      .clamp(0.12, 0.96);
+                              return _VendorListRow(
+                                vendor: vendor,
+                                proximity: proximity,
+                                onTap: () => context.push(
+                                  '/vendor-detail/${vendor.vendorId}',
+                                ),
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
             ),
           ),
-          Positioned(
-            right: WorkspaceTheme.pageMargin,
-            bottom: trayHeight + WorkspaceTheme.gutterMd,
-            child: FloatingActionButton(
-              heroTag: 'locate_me',
-              tooltip: 'Lokasi saya',
-              backgroundColor: WorkspaceTheme.surfaceContainerLowest,
-              foregroundColor: WorkspaceTheme.primary,
-              elevation: 2,
-              highlightElevation: 4,
-              shape: const CircleBorder(
-                side: BorderSide(color: WorkspaceTheme.outlineVariant),
-              ),
-              onPressed: _locateMe,
-              child: const Icon(Icons.gps_fixed_rounded),
-            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadiusRail extends StatelessWidget {
+  const _RadiusRail({required this.selectedRadius, required this.onSelect});
+
+  final double selectedRadius;
+  final ValueChanged<double> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: WorkspaceTheme.surfaceContainerLowest.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: WorkspaceTheme.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              height: trayHeight,
-              child: MapBottomSheet(
-                padding: const EdgeInsets.fromLTRB(
-                  WorkspaceTheme.pageMargin,
-                  0,
-                  WorkspaceTheme.pageMargin,
-                  14,
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: _radiusOptions.map((r) {
+          final selected = selectedRadius == r;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: InkWell(
+              onTap: () => onSelect(r),
+              borderRadius: BorderRadius.circular(18),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: WorkspaceTheme.enterCurve,
+                width: 44,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? WorkspaceTheme.primary
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${vendors.length} pedagang aktif ditemukan',
-                            style: WorkspaceTheme.titleMedium(
-                              color: WorkspaceTheme.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (discovery.isLoading)
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else if (discovery.errorMessage != null &&
-                            vendors.isEmpty)
-                          TextButton(
-                            onPressed: () => ref
-                                .read(nearbyDiscoveryProvider.notifier)
-                                .loadNearby(),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 32),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text('Coba lagi'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: WorkspaceTheme.gutterSm),
-                    SizedBox(
-                      height: trayListHeight,
-                      child: vendors.isEmpty
-                          ? _EmptyTray(
-                              isLoading: discovery.isLoading,
-                              hasError: discovery.errorMessage != null,
-                            )
-                          : ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              itemCount: vendors.length,
-                              itemBuilder: (context, idx) {
-                                final vendor = vendors[idx];
-                                return SizedBox(
-                                  width: 244,
-                                  child: DekatCard(
-                                    margin: const EdgeInsets.only(right: 10),
-                                    padding: const EdgeInsets.all(13),
-                                    onTap: () => context.push(
-                                      '/vendor-detail/${vendor.vendorId}',
-                                    ),
-                                    child: _VendorPreviewCard(vendor: vendor),
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
+                alignment: Alignment.center,
+                child: Text(
+                  _compactRadiusLabel(r),
+                  style: WorkspaceTheme.monoSmall(
+                    color: selected
+                        ? WorkspaceTheme.onPrimary
+                        : WorkspaceTheme.textSecondary,
+                  ).copyWith(fontSize: 10, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _RadarSummaryPill extends StatelessWidget {
+  const _RadarSummaryPill({
+    required this.vendorCount,
+    required this.radiusLabel,
+    required this.progress,
+    required this.isLoading,
+  });
+
+  final int vendorCount;
+  final String radiusLabel;
+  final double progress;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+      decoration: BoxDecoration(
+        color: WorkspaceTheme.primary.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(
+                  color: WorkspaceTheme.lime,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '$vendorCount pedagang aktif · $radiusLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WorkspaceTheme.labelSmall(
+                    color: WorkspaceTheme.onPrimary,
+                  ).copyWith(fontSize: 11, letterSpacing: 0),
+                ),
+              ),
+              if (isLoading) ...[
+                const SizedBox(width: 6),
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: WorkspaceTheme.lime,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          SignalProgressBar(
+            value: progress,
+            height: 4,
+            trackColor: Colors.white.withValues(alpha: 0.18),
           ),
         ],
       ),
@@ -324,13 +550,14 @@ class _SearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       onChanged: onChanged,
+      autofocus: true,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Cari pedagang atau kategori...',
         prefixIcon: const Icon(Icons.search_rounded),
         filled: true,
         fillColor: WorkspaceTheme.surfaceContainerLowest,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(WorkspaceTheme.radiusFull),
           borderSide: const BorderSide(color: WorkspaceTheme.outlineVariant),
@@ -351,91 +578,26 @@ class _SearchPill extends StatelessWidget {
   }
 }
 
-class _VendorMapMarker extends StatelessWidget {
-  const _VendorMapMarker({required this.vendor, required this.onTap});
+class _VendorListRow extends StatelessWidget {
+  const _VendorListRow({
+    required this.vendor,
+    required this.proximity,
+    required this.onTap,
+  });
 
   final NearbyVendor vendor;
+  final double proximity;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final isFresh = vendor.locationStatus == 'FRESH';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            constraints: const BoxConstraints(maxWidth: 118),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: WorkspaceTheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: WorkspaceTheme.outlineVariant),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Text(
-              vendor.businessName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: WorkspaceTheme.labelSmall(
-                color: WorkspaceTheme.textPrimary,
-              ).copyWith(fontSize: 10),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: isFresh ? WorkspaceTheme.accent : WorkspaceTheme.warning,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: WorkspaceTheme.surfaceContainerLowest,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.storefront_rounded,
-              size: 18,
-              color: WorkspaceTheme.onAccent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VendorPreviewCard extends StatelessWidget {
-  const _VendorPreviewCard({required this.vendor});
-
-  final NearbyVendor vendor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Row(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
           children: [
-            const WorkspaceAvatar(radius: 19, icon: Icons.storefront_rounded),
-            const SizedBox(width: WorkspaceTheme.gutterSm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,114 +610,155 @@ class _VendorPreviewCard extends StatelessWidget {
                       color: WorkspaceTheme.textPrimary,
                     ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    vendor.categoryName.isEmpty
-                        ? 'Pedagang keliling'
-                        : vendor.categoryName,
+                    '${vendor.categoryName.isEmpty ? 'Pedagang keliling' : vendor.categoryName} · ${AppFormatters.formatRelativeTime(vendor.locationUpdatedAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: WorkspaceTheme.bodySmall(
                       color: WorkspaceTheme.textSecondary,
                     ),
                   ),
+                  const SizedBox(height: 7),
+                  SignalProgressBar(
+                    value: proximity,
+                    height: 4.5,
+                    activeColor: isFresh
+                        ? WorkspaceTheme.lime
+                        : WorkspaceTheme.warning,
+                    trailingLabel: AppFormatters.formatDistance(
+                      vendor.distanceMeters,
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: WorkspaceTheme.gutterSm),
-        Row(
-          children: [
-            Text(
-              AppFormatters.formatDistance(vendor.distanceMeters),
-              style: WorkspaceTheme.monoSmall(color: WorkspaceTheme.primary)
-                  .copyWith(fontWeight: FontWeight.w600),
+            const SizedBox(width: 12),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isFresh
+                    ? WorkspaceTheme.primary
+                    : WorkspaceTheme.surfaceContainerLowest,
+                border: isFresh
+                    ? null
+                    : Border.all(color: WorkspaceTheme.outlineVariant),
+              ),
+              alignment: Alignment.center,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isFresh
+                      ? WorkspaceTheme.lime
+                      : WorkspaceTheme.textMuted,
+                ),
+              ),
             ),
-            const Spacer(),
-            StatusPill.freshness(vendor.locationStatus),
+            const SizedBox(width: 8),
+            CircularActionButton.dark(
+              icon: Icons.chevron_right_rounded,
+              onPressed: onTap,
+            ),
           ],
         ),
-        const SizedBox(height: WorkspaceTheme.gutterXs),
-        Text(
-          'Update ${AppFormatters.formatRelativeTime(vendor.locationUpdatedAt)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: WorkspaceTheme.bodySmall(color: WorkspaceTheme.textMuted),
-        ),
-      ],
+      ),
     );
   }
 }
 
 class _EmptyTray extends StatelessWidget {
-  const _EmptyTray({required this.isLoading, this.hasError = false});
+  const _EmptyTray({
+    required this.isLoading,
+    this.hasError = false,
+    this.onRetry,
+  });
 
   final bool isLoading;
   final bool hasError;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return Row(
-        children: [
-          const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: WorkspaceTheme.gutterMd),
-          Text(
-            'Mencari pedagang di area ini...',
-            style: WorkspaceTheme.bodyMedium(
-              color: WorkspaceTheme.textSecondary,
+      return Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Text(
+              'Mencari pedagang di area ini...',
+              style: WorkspaceTheme.bodyMedium(
+                color: WorkspaceTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
       );
     }
-    return Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: hasError
-                ? WorkspaceTheme.dangerContainer
-                : WorkspaceTheme.warmBand,
-            shape: BoxShape.circle,
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: WorkspaceTheme.pageMargin,
+        vertical: 12,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: hasError
+                  ? WorkspaceTheme.dangerContainer
+                  : WorkspaceTheme.warmBand,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              hasError ? Icons.wifi_off_rounded : Icons.storefront_outlined,
+              color: hasError ? WorkspaceTheme.danger : WorkspaceTheme.primary,
+              size: 22,
+            ),
           ),
-          child: Icon(
-            hasError ? Icons.wifi_off_rounded : Icons.storefront_outlined,
-            color: hasError ? WorkspaceTheme.danger : WorkspaceTheme.primary,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: WorkspaceTheme.gutterMd),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                hasError
-                    ? 'Data pedagang belum bisa dimuat'
-                    : 'Belum ada pedagang aktif',
-                style: WorkspaceTheme.titleMedium(
-                  color: WorkspaceTheme.textPrimary,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasError
+                      ? 'Data pedagang belum bisa dimuat'
+                      : 'Belum ada pedagang aktif',
+                  style: WorkspaceTheme.titleMedium(
+                    color: WorkspaceTheme.textPrimary,
+                  ),
                 ),
-              ),
-              Text(
-                hasError
-                    ? 'Periksa koneksi internet lalu tekan Coba lagi.'
-                    : 'Coba perbesar radius atau ubah kategori dagangan.',
-                style: WorkspaceTheme.bodySmall(
-                  color: WorkspaceTheme.textSecondary,
+                Text(
+                  hasError
+                      ? 'Periksa koneksi internet lalu tekan ulang.'
+                      : 'Coba perbesar radius atau ubah kategori.',
+                  style: WorkspaceTheme.bodySmall(
+                    color: WorkspaceTheme.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+          if (hasError && onRetry != null)
+            CircularActionButton.dark(
+              icon: Icons.refresh_rounded,
+              onPressed: onRetry,
+            ),
+        ],
+      ),
     );
   }
 }

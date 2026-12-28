@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/widgets/map_bottom_sheet.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 import 'package:dekatin_mobile/providers/customer_providers.dart';
 
@@ -94,21 +95,15 @@ class _WaitRequestScreenState extends ConsumerState<WaitRequestScreen> {
                           setState(() => _meetingPoint = latLng),
                     ),
                     children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'id.dekatin.mobile',
-                      ),
+                      const MonochromeMapTileLayer(),
                       CircleLayer(
                         circles: [
                           CircleMarker(
                             point: _meetingPoint,
                             radius: 45,
                             useRadiusInMeter: true,
-                            color: WorkspaceTheme.accent.withValues(
-                              alpha: 0.12,
-                            ),
-                            borderColor: WorkspaceTheme.accent.withValues(
+                            color: WorkspaceTheme.lime.withValues(alpha: 0.16),
+                            borderColor: WorkspaceTheme.limeInk.withValues(
                               alpha: 0.5,
                             ),
                             borderStrokeWidth: 1.5,
@@ -121,10 +116,8 @@ class _WaitRequestScreenState extends ConsumerState<WaitRequestScreen> {
                             point: _meetingPoint,
                             width: 56,
                             height: 56,
-                            child: const Icon(
-                              Icons.location_pin,
-                              color: WorkspaceTheme.accent,
-                              size: 48,
+                            child: const Center(
+                              child: LimeBeaconMarker(size: 36),
                             ),
                           ),
                         ],
@@ -235,7 +228,7 @@ class _WaitRequestScreenState extends ConsumerState<WaitRequestScreen> {
                             const Icon(
                               Icons.location_on_rounded,
                               size: 20,
-                              color: WorkspaceTheme.accent,
+                              color: WorkspaceTheme.limeInk,
                             ),
                             const SizedBox(width: WorkspaceTheme.gutterSm),
                             Expanded(

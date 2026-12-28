@@ -6,6 +6,7 @@ import 'package:dekatin_mobile/core/config/app_config.dart';
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
 import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/core/widgets/section_header.dart';
 import 'package:dekatin_mobile/core/widgets/state_views.dart';
 import 'package:dekatin_mobile/core/widgets/status_pill.dart';
@@ -166,7 +167,7 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
                 ref.read(favoritesProvider.notifier).toggle(widget.vendorId),
             icon: Icon(
               isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: isFav ? WorkspaceTheme.accent : null,
+              color: isFav ? WorkspaceTheme.danger : WorkspaceTheme.textPrimary,
             ),
           ),
           IconButton(
@@ -199,6 +200,8 @@ class _VendorDetailScreenState extends ConsumerState<VendorDetailScreen> {
               ),
               children: [
                 _VendorHeroCard(detail: _detail!, config: config),
+                const SizedBox(height: WorkspaceTheme.gutterLg),
+                _VendorSpecsCard(detail: _detail!),
                 const SizedBox(height: WorkspaceTheme.gutterXl),
                 const SectionHeader(title: 'Perkiraan jadwal berjualan'),
                 const SizedBox(height: WorkspaceTheme.gutterMd),
@@ -292,15 +295,23 @@ class _DetailActionBar extends StatelessWidget {
             ],
             FilledButton.icon(
               style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                shape: const StadiumBorder(),
                 backgroundColor: detail.isActive
-                    ? WorkspaceTheme.accent
-                    : WorkspaceTheme.outlineVariant.withValues(alpha: 0.5),
+                    ? WorkspaceTheme.primary
+                    : WorkspaceTheme.outlineVariant.withValues(alpha: 0.6),
                 foregroundColor: detail.isActive
-                    ? WorkspaceTheme.onAccent
+                    ? WorkspaceTheme.onPrimary
                     : WorkspaceTheme.textMuted,
               ),
               onPressed: detail.isActive ? onWait : null,
-              icon: const Icon(Icons.front_hand_rounded, size: 18),
+              icon: Icon(
+                Icons.front_hand_rounded,
+                size: 18,
+                color: detail.isActive
+                    ? WorkspaceTheme.lime
+                    : WorkspaceTheme.textMuted,
+              ),
               label: Text(
                 detail.isActive
                     ? 'Tunggu di Sini'
@@ -333,7 +344,7 @@ class _VendorHeroCard extends StatelessWidget {
     };
 
     return DekatCard(
-      backgroundColor: WorkspaceTheme.warmBand,
+      backgroundColor: WorkspaceTheme.surfaceContainerLowest,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,7 +352,7 @@ class _VendorHeroCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              WorkspaceAvatar(radius: 32, imageUrl: avatarUrl),
+              WorkspaceAvatar(radius: 30, imageUrl: avatarUrl),
               const SizedBox(width: WorkspaceTheme.gutterMd),
               Expanded(
                 child: Column(
@@ -351,7 +362,7 @@ class _VendorHeroCard extends StatelessWidget {
                       detail.businessName,
                       style: WorkspaceTheme.headlineMobile(
                         color: WorkspaceTheme.textPrimary,
-                      ),
+                      ).copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -393,28 +404,6 @@ class _VendorHeroCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (detail.latestLocation != null) ...[
-            const SizedBox(height: WorkspaceTheme.gutterMd),
-            Row(
-              children: [
-                const Icon(
-                  Icons.schedule_rounded,
-                  size: 16,
-                  color: WorkspaceTheme.textSecondary,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Lokasi diperbarui ${AppFormatters.formatRelativeTime(detail.latestLocation!.locationUpdatedAt)}',
-                    style: WorkspaceTheme.monoSmall(
-                      color: WorkspaceTheme.textSecondary,
-                    ),
-                  ),
-                ),
-                StatusPill.freshness(detail.latestLocation!.locationStatus),
-              ],
-            ),
-          ],
           if (detail.description != null && detail.description!.isNotEmpty) ...[
             const SizedBox(height: WorkspaceTheme.gutterMd),
             Text(
@@ -424,35 +413,137 @@ class _VendorHeroCard extends StatelessWidget {
               ),
             ),
           ],
-          if (detail.phoneNumber != null && detail.phoneNumber!.isNotEmpty) ...[
-            const SizedBox(height: WorkspaceTheme.gutterMd),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: WorkspaceTheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(WorkspaceTheme.radiusMd),
-                border: Border.all(color: WorkspaceTheme.outlineVariant),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.phone_outlined,
-                    size: 18,
-                    color: WorkspaceTheme.primary,
-                  ),
-                  const SizedBox(width: WorkspaceTheme.gutterSm),
-                  Expanded(
-                    child: Text(
-                      detail.phoneNumber!,
-                      style: WorkspaceTheme.bodyMedium(
-                        color: WorkspaceTheme.textPrimary,
+        ],
+      ),
+    );
+  }
+}
+
+/// Reference Phone 3 structured key-value card with hairline dividers and
+/// slim two-tone signal bar for location freshness.
+class _VendorSpecsCard extends StatelessWidget {
+  const _VendorSpecsCard({required this.detail});
+
+  final VendorDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = detail.latestLocation;
+    final isFresh = loc?.locationStatus == 'FRESH';
+    final signalValue = loc == null ? 0.08 : (isFresh ? 0.88 : 0.42);
+    final signalColor = loc == null
+        ? WorkspaceTheme.textMuted
+        : (isFresh ? WorkspaceTheme.lime : WorkspaceTheme.warning);
+    final signalLabel = loc == null
+        ? 'Offline'
+        : AppFormatters.formatRelativeTime(loc.locationUpdatedAt);
+    final verificationLabel = detail.verificationStatus == 'VERIFIED'
+        ? 'Terverifikasi'
+        : 'Menunggu';
+
+    return DekatCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: WorkspaceTheme.gutterLg,
+        vertical: 6,
+      ),
+      child: Column(
+        children: [
+          _SpecRow(label: 'Kategori', value: detail.category.name),
+          const Divider(height: 1, color: WorkspaceTheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Status Lokasi',
+                      style: WorkspaceTheme.labelMedium(
+                        color: WorkspaceTheme.textSecondary,
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    const Spacer(),
+                    Text(
+                      signalLabel,
+                      style: WorkspaceTheme.monoSmall(
+                        color: WorkspaceTheme.textPrimary,
+                      ).copyWith(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SignalProgressBar(
+                  value: signalValue,
+                  height: 5,
+                  activeColor: signalColor,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: WorkspaceTheme.outlineVariant),
+          _SpecRow(label: 'Verifikasi', value: verificationLabel),
+          if (detail.averageRating != null) ...[
+            const Divider(height: 1, color: WorkspaceTheme.outlineVariant),
+            _SpecRow(
+              label: 'Rating',
+              value:
+                  '${detail.averageRating!.toStringAsFixed(1)} (${detail.reviewCount} ulasan)',
             ),
           ],
+          if (detail.phoneNumber != null && detail.phoneNumber!.isNotEmpty) ...[
+            const Divider(height: 1, color: WorkspaceTheme.outlineVariant),
+            _SpecRow(
+              label: 'Kontak',
+              value: detail.phoneNumber!,
+              mono: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SpecRow extends StatelessWidget {
+  const _SpecRow({
+    required this.label,
+    required this.value,
+    this.mono = false,
+  });
+
+  final String label;
+  final String value;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: WorkspaceTheme.labelMedium(
+              color: WorkspaceTheme.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mono
+                  ? WorkspaceTheme.monoSmall(
+                      color: WorkspaceTheme.textPrimary,
+                    ).copyWith(fontWeight: FontWeight.w600)
+                  : WorkspaceTheme.bodyMedium(
+                      color: WorkspaceTheme.textPrimary,
+                    ).copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );

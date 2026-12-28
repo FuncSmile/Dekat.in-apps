@@ -165,7 +165,7 @@ class _NotificationCard extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: const BoxDecoration(
-                            color: WorkspaceTheme.accent,
+                            color: WorkspaceTheme.limeInk,
                             shape: BoxShape.circle,
                           ),
                         ),

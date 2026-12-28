@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dekatin_mobile/core/theme/workspace_theme.dart';
 import 'package:dekatin_mobile/core/utils/formatters.dart';
 import 'package:dekatin_mobile/core/widgets/dekat_card.dart';
+import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/core/widgets/section_header.dart';
 import 'package:dekatin_mobile/core/widgets/state_views.dart';
 import 'package:dekatin_mobile/core/widgets/status_pill.dart';
@@ -131,7 +132,8 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
                           icon: Icons.notifications_active_outlined,
                           label: 'Permintaan masuk',
                           value: '$pendingCount',
-                          valueColor: WorkspaceTheme.accent,
+                          valueColor: WorkspaceTheme.primary,
+                          accentBadge: true,
                           onTap: () => context.go('/vendor/requests'),
                         ),
                       ),
@@ -264,7 +266,7 @@ class _SellingStatusCard extends StatelessWidget {
         ? WorkspaceTheme.primary
         : isPaused
         ? WorkspaceTheme.warningContainer
-        : WorkspaceTheme.warmBand;
+        : WorkspaceTheme.surfaceContainerLowest;
     final border = isActive
         ? WorkspaceTheme.primaryContainer
         : isPaused
@@ -274,13 +276,24 @@ class _SellingStatusCard extends StatelessWidget {
     return DekatCard(
       backgroundColor: background,
       borderColor: border,
-      radius: WorkspaceTheme.radiusXl,
+      radius: 26,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              if (isActive) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: WorkspaceTheme.lime,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               Expanded(
                 child: Text(
                   'STATUS BERJUALAN',
@@ -294,7 +307,8 @@ class _SellingStatusCard extends StatelessWidget {
           const SizedBox(height: WorkspaceTheme.gutterSm),
           Text(
             vendor.businessName,
-            style: WorkspaceTheme.headlineMobile(color: foreground),
+            style: WorkspaceTheme.headlineMobile(color: foreground)
+                .copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: WorkspaceTheme.gutterXs),
           Text(
@@ -305,13 +319,16 @@ class _SellingStatusCard extends StatelessWidget {
                 : 'Mode offline. Mulai berjualan untuk membagikan lokasi.',
             style: WorkspaceTheme.bodyMedium(color: secondary),
           ),
-          if (isActive && vendor.activeDurationSeconds != null) ...[
-            const SizedBox(height: WorkspaceTheme.gutterSm),
-            Text(
-              'Aktif ${AppFormatters.formatDuration(vendor.activeDurationSeconds)}',
-              style: WorkspaceTheme.monoSmall(
-                color: WorkspaceTheme.onPrimaryContainer,
-              ),
+          if (isActive) ...[
+            const SizedBox(height: WorkspaceTheme.gutterMd),
+            SignalProgressBar(
+              value: 0.85,
+              height: 4.5,
+              trackColor: Colors.white.withValues(alpha: 0.16),
+              trailingLabel: vendor.activeDurationSeconds != null
+                  ? AppFormatters.formatDuration(vendor.activeDurationSeconds)
+                  : 'LIVE',
+              labelColor: WorkspaceTheme.onPrimaryContainer,
             ),
           ],
           const SizedBox(height: WorkspaceTheme.gutterLg),
@@ -373,6 +390,7 @@ class _MetricCard extends StatelessWidget {
     required this.valueColor,
     this.onTap,
     this.compactValue = false,
+    this.accentBadge = false,
   });
 
   final IconData icon;
@@ -381,6 +399,7 @@ class _MetricCard extends StatelessWidget {
   final Color valueColor;
   final VoidCallback? onTap;
   final bool compactValue;
+  final bool accentBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -392,7 +411,23 @@ class _MetricCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: WorkspaceTheme.primary),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accentBadge
+                      ? WorkspaceTheme.limeSoft
+                      : WorkspaceTheme.warmBand,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: accentBadge
+                      ? WorkspaceTheme.limeInk
+                      : WorkspaceTheme.primary,
+                ),
+              ),
               const Spacer(),
               if (onTap != null)
                 const Icon(

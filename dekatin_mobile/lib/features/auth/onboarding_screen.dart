@@ -5,19 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dekatin_mobile/features/auth/onboarding_theme.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_liquid_curtain.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_live_map_showcase.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_meeting_point_overlay.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
+import 'package:dekatin_mobile/features/auth/onboarding_theme.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
 
-enum _SlideFrame { radar, arch, plaque }
+enum _SlideFrame { radar, liveMap, plaque }
 
 class _OnboardingSlide {
   const _OnboardingSlide({
-    required this.imageAsset,
-    required this.imageAlt,
     required this.frame,
     required this.badge,
+    required this.badgeDotColor,
     required this.title,
     required this.body,
     required this.badgeBackground,
@@ -27,14 +28,18 @@ class _OnboardingSlide {
     required this.titleColor,
     required this.bodyColor,
     required this.background,
-    required this.waveColor,
+    required this.peekColor,
+    required this.peekGripColor,
     required this.dark,
+    this.imageAsset,
+    this.imageAlt = '',
   });
 
-  final String imageAsset;
+  final String? imageAsset;
   final String imageAlt;
   final _SlideFrame frame;
   final String badge;
+  final Color badgeDotColor;
   final String title;
   final String body;
   final Color badgeBackground;
@@ -44,7 +49,8 @@ class _OnboardingSlide {
   final Color titleColor;
   final Color bodyColor;
   final Color background;
-  final Color waveColor;
+  final Color peekColor;
+  final Color peekGripColor;
   final bool dark;
 }
 
@@ -55,8 +61,10 @@ const _slides = [
         'Peta radar animasi dengan gerobak bakso berkeliling di sekitar rumah',
     frame: _SlideFrame.radar,
     badge: 'RADAR KELILING',
+    badgeDotColor: OnboardingTheme.accent,
     title: 'Temukan pedagang di sekitarmu.',
-    body: 'Intip tukang sayur, bakso, tahu bulat, sampai roti hangat yang lagi keliling dekat rumah.',
+    body:
+        'Intip tukang sayur, bakso, tahu bulat, sampai roti hangat yang lagi keliling dekat rumah.',
     badgeBackground: OnboardingTheme.secondaryContainer,
     badgeForeground: OnboardingTheme.onSecondaryContainer,
     cardBackground: OnboardingTheme.warmBand,
@@ -64,33 +72,39 @@ const _slides = [
     titleColor: OnboardingTheme.primary,
     bodyColor: OnboardingTheme.onSurfaceVariant,
     background: OnboardingTheme.surface,
-    waveColor: OnboardingTheme.warmBand,
+    peekColor: OnboardingTheme.warmBand,
+    peekGripColor: OnboardingTheme.primary,
     dark: false,
   ),
   _OnboardingSlide(
-    imageAsset: 'assets/images/onboarding/onboarding_live_map.jpg',
-    imageAlt: 'Ilustrasi peta radar lokasi pedagang keliling secara langsung',
-    frame: _SlideFrame.arch,
+    imageAlt: 'Peta interaktif lokasi GPS pedagang keliling secara langsung',
+    frame: _SlideFrame.liveMap,
     badge: 'POSISI REAL-TIME',
+    badgeDotColor: OnboardingTheme.liveSuccess,
     title: 'Pantau lokasinya langsung di peta.',
-    body: 'Lihat posisi GPS terbaru, jarak, kategori dagangan, dan jadwal kelilingnya tanpa perlu menebak arah.',
+    body:
+        'Lihat posisi GPS terbaru, jarak, kategori dagangan, dan jadwal kelilingnya tanpa perlu menebak arah.',
     badgeBackground: OnboardingTheme.accentContainer,
     badgeForeground: OnboardingTheme.onAccentContainer,
-    cardBackground: OnboardingTheme.warmBand,
+    cardBackground: OnboardingTheme.surfaceContainerLowest,
     cardBorder: OnboardingTheme.outlineVariant,
     titleColor: OnboardingTheme.primary,
     bodyColor: OnboardingTheme.onSurfaceVariant,
     background: OnboardingTheme.warmBand,
-    waveColor: OnboardingTheme.primary,
+    peekColor: OnboardingTheme.primary,
+    peekGripColor: OnboardingTheme.onPrimaryContainer,
     dark: false,
   ),
   _OnboardingSlide(
     imageAsset: 'assets/images/onboarding/onboarding_wait_here.jpg',
-    imageAlt: 'Ilustrasi pembeli melambaikan tangan meminta pedagang menunggu di depan pagar',
+    imageAlt:
+        'Ilustrasi pembeli melambaikan tangan meminta pedagang menunggu di depan pagar',
     frame: _SlideFrame.plaque,
     badge: 'TUNGGU DI SINI',
+    badgeDotColor: OnboardingTheme.onAccent,
     title: 'Minta pedagang tunggu di titik temu.',
-    body: 'Kirim permintaan singkat dan catatan, biar pedagang favoritmu nggak keburu lewat sebelum kamu keluar rumah.',
+    body:
+        'Kirim permintaan singkat dan catatan, biar pedagang favoritmu nggak keburu lewat sebelum kamu keluar rumah.',
     badgeBackground: OnboardingTheme.accent,
     badgeForeground: OnboardingTheme.onAccent,
     cardBackground: OnboardingTheme.warmBand,
@@ -98,7 +112,8 @@ const _slides = [
     titleColor: OnboardingTheme.onPrimary,
     bodyColor: OnboardingTheme.onPrimaryContainer,
     background: OnboardingTheme.primary,
-    waveColor: OnboardingTheme.warmBand,
+    peekColor: OnboardingTheme.warmBand,
+    peekGripColor: OnboardingTheme.primary,
     dark: true,
   ),
 ];
@@ -112,9 +127,11 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     with TickerProviderStateMixin {
-  static const _contentDuration = Duration(milliseconds: 650);
+  static const _contentDuration = Duration(milliseconds: 620);
+  static const _commitThreshold = 0.24;
 
   late final AnimationController _transitionController;
+  late final AnimationController _edgePullController;
   late final AnimationController _contentController;
   late final AnimationController _ambientController;
 
@@ -124,8 +141,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   double _dragDx = 0;
   double _dragProgress = 0;
   int _dragDirection = 0;
-  double _dragYFraction = 0.5;
+  int? _targetOverride;
+  double _targetYFraction = 0.5;
+  double _visualYFraction = 0.5;
   double _edgePull = 0;
+  double _edgePullReleaseFrom = 0;
+  double _velocityBoost = 0;
+  bool _crossedThreshold = false;
 
   double _animFrom = 0;
   double _animTo = 0;
@@ -145,6 +167,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           )
           ..addListener(_onTransitionTick)
           ..addStatusListener(_onTransitionStatus);
+    _edgePullController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(_onEdgePullTick);
     _contentController = AnimationController(
       vsync: this,
       duration: _contentDuration,
@@ -161,11 +187,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     if (_ambientStarted) return;
     _ambientStarted = true;
     for (final slide in _slides) {
-      precacheImage(AssetImage(slide.imageAsset), context, onError: (_, _) {});
+      final asset = slide.imageAsset;
+      if (asset != null) {
+        precacheImage(AssetImage(asset), context, onError: (_, _) {});
+      }
     }
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduceMotion) {
+    if (_reduceMotion) {
       _contentController.value = 1;
       _ambientController.value = 1;
     } else {
@@ -176,6 +203,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   @override
   void dispose() {
     _transitionController.dispose();
+    _edgePullController.dispose();
     _contentController.dispose();
     _ambientController.dispose();
     super.dispose();
@@ -184,7 +212,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   bool get _reduceMotion =>
       MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
+  int _resolveTargetIndex() {
+    final override = _targetOverride;
+    if (override != null && override >= 0 && override < _slides.length) {
+      return override;
+    }
+    return switch (_dragDirection) {
+      1 => _current + 1,
+      -1 => _current - 1,
+      _ => _current,
+    };
+  }
+
   Future<void> _finish() async {
+    HapticFeedback.selectionClick();
     await ref.read(authProvider.notifier).completeOnboarding();
     if (mounted) {
       context.go('/login');
@@ -193,35 +234,55 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   void _advanceWithCue() {
     if (_isAnimatingPage || _current >= _slides.length - 1) return;
-    _dragDirection = 1;
-    _dragYFraction = 0.5;
+    HapticFeedback.selectionClick();
+    _jumpToSlide(_current + 1);
+  }
+
+  void _jumpToSlide(int target) {
+    if (_isAnimatingPage ||
+        target == _current ||
+        target < 0 ||
+        target >= _slides.length) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    _edgePullController.stop();
+    _dragDirection = target > _current ? 1 : -1;
+    _targetOverride = target;
+    _targetYFraction = 0.5;
+    _visualYFraction = 0.5;
     _dragProgress = 0;
     _edgePull = 0;
-    _animateTransition(to: 1, target: _current + 1);
+    _velocityBoost = 0.25;
+    _animateTransition(to: 1, target: target);
   }
 
   void _handleDragStart(DragStartDetails details, Size stageSize) {
     if (_isAnimatingPage) return;
     _transitionController.stop();
+    _edgePullController.stop();
     _isDragging = true;
     _dragDx = 0;
     _dragDirection = 0;
+    _targetOverride = null;
     _dragProgress = 0;
     _edgePull = 0;
-    _dragYFraction = (details.localPosition.dy / stageSize.height).clamp(
-      0.0,
-      1.0,
-    );
+    _velocityBoost = 0;
+    _crossedThreshold = false;
+    final yFrac = (details.localPosition.dy / stageSize.height).clamp(0.0, 1.0);
+    _targetYFraction = yFrac;
+    _visualYFraction = yFrac;
     setState(() {});
   }
 
   void _handleDragUpdate(DragUpdateDetails details, Size stageSize) {
     if (!_isDragging || _isAnimatingPage) return;
     _dragDx += details.primaryDelta ?? 0;
-    _dragYFraction = (details.localPosition.dy / stageSize.height).clamp(
+    _targetYFraction = (details.localPosition.dy / stageSize.height).clamp(
       0.0,
       1.0,
     );
+    _visualYFraction += (_targetYFraction - _visualYFraction) * 0.28;
 
     var direction = 0;
     if (_dragDx < -6 && _current < _slides.length - 1) {
@@ -234,11 +295,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         ? 0.0
         : (_dragDx.abs() / (stageSize.width * 0.72)).clamp(0.0, 1.0);
     final edgePull = direction == 0
-        ? (_dragDx * 0.16).clamp(-16.0, 16.0).toDouble()
+        ? 20.0 * (1.0 - math.exp(-_dragDx.abs() / 110.0)) * _dragDx.sign
         : 0.0;
+
+    if (direction != 0) {
+      final crossed = progress > _commitThreshold;
+      if (crossed && !_crossedThreshold) {
+        HapticFeedback.selectionClick();
+      }
+      _crossedThreshold = crossed;
+    } else {
+      _crossedThreshold = false;
+    }
 
     setState(() {
       _dragDirection = direction;
+      _targetOverride = null;
       _dragProgress = progress;
       _edgePull = edgePull;
     });
@@ -247,18 +319,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   void _handleDragEnd(DragEndDetails details) {
     if (!_isDragging) return;
     _isDragging = false;
+    final velocity = details.primaryVelocity ?? 0.0;
 
     if (_dragDirection == 0 || _dragProgress == 0) {
+      _releaseEdgePull();
       setState(() {
         _dragDirection = 0;
+        _targetOverride = null;
         _dragProgress = 0;
-        _edgePull = 0;
       });
       return;
     }
 
-    final target = _dragDirection == 1 ? _current + 1 : _current - 1;
-    if (_dragProgress > 0.22) {
+    _velocityBoost = (velocity.abs() / 1800.0).clamp(0.0, 1.0);
+    final shouldAdvanceForward =
+        _dragDirection == 1 &&
+        (_dragProgress > _commitThreshold ||
+            (velocity < -320 && _dragProgress > 0.04));
+    final shouldAdvanceBackward =
+        _dragDirection == -1 &&
+        (_dragProgress > _commitThreshold ||
+            (velocity > 320 && _dragProgress > 0.04));
+
+    if (shouldAdvanceForward || shouldAdvanceBackward) {
+      final target = _dragDirection == 1 ? _current + 1 : _current - 1;
       _animateTransition(to: 1, target: target);
     } else {
       _animateTransition(to: 0, target: _current);
@@ -268,15 +352,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   void _handleDragCancel() {
     if (!_isDragging) return;
     _isDragging = false;
+    _velocityBoost = 0;
     if (_dragProgress > 0) {
       _animateTransition(to: 0, target: _current);
     } else {
+      _releaseEdgePull();
       setState(() {
         _dragDirection = 0;
+        _targetOverride = null;
         _dragProgress = 0;
-        _edgePull = 0;
       });
     }
+  }
+
+  void _releaseEdgePull() {
+    if (_edgePull.abs() < 0.1) {
+      _edgePull = 0;
+      return;
+    }
+    if (_reduceMotion) {
+      setState(() => _edgePull = 0);
+      return;
+    }
+    _edgePullReleaseFrom = _edgePull;
+    _edgePullController.forward(from: 0);
+  }
+
+  void _onEdgePullTick() {
+    final eased = Curves.easeOutCubic.transform(_edgePullController.value);
+    setState(() => _edgePull = _edgePullReleaseFrom * (1.0 - eased));
   }
 
   void _animateTransition({required double to, required int target}) {
@@ -294,20 +398,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         setState(() {
           _dragProgress = 0;
           _dragDirection = 0;
+          _targetOverride = null;
+          _velocityBoost = 0;
         });
       }
       return;
     }
 
     _isAnimatingPage = true;
-    _transitionController.duration = Duration(
-      milliseconds: to == 1 ? 420 : 280,
-    );
+    final durationMs = to == 1
+        ? (440 - (160 * _velocityBoost)).round().clamp(280, 440)
+        : (240 + (60 * _dragProgress)).round().clamp(240, 300);
+    _transitionController.duration = Duration(milliseconds: durationMs);
     _transitionController.forward(from: 0);
   }
 
   void _onTransitionTick() {
-    final eased = Curves.easeOutCubic.transform(_transitionController.value);
+    final eased = Curves.easeOutQuart.transform(_transitionController.value);
     final value = _animFrom + (_animTo - _animFrom) * eased;
     setState(() => _dragProgress = value);
   }
@@ -321,6 +428,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       setState(() {
         _dragProgress = 0;
         _dragDirection = 0;
+        _targetOverride = null;
+        _velocityBoost = 0;
       });
     }
   }
@@ -330,23 +439,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       _current = target;
       _dragProgress = 0;
       _dragDirection = 0;
+      _targetOverride = null;
       _edgePull = 0;
+      _velocityBoost = 0;
+      _crossedThreshold = false;
       _enterFromRight = _animDirection == 1;
     });
     // The incoming slide is already fully laid out while the curtain reveals
-    // it, so replaying an entrance after the snap would make the content jump.
+    // it, so keep content at full opacity to avoid a post-snap jump.
     _contentController.value = 1;
+    if (_reduceMotion) {
+      _ambientController.value = 1;
+    } else {
+      _ambientController.forward(from: 0);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final active = _slides[_current];
-    final targetIndex = switch (_dragDirection) {
-      1 => _current + 1,
-      -1 => _current - 1,
-      _ => _current,
-    };
-    final targetValid = targetIndex >= 0 && targetIndex < _slides.length;
+    final targetIndex = _resolveTargetIndex();
+    final targetValid =
+        targetIndex != _current &&
+        targetIndex >= 0 &&
+        targetIndex < _slides.length;
     final progress = _dragProgress.clamp(0.0, 1.0);
     final hasTransition =
         _dragDirection != 0 && targetValid && progress > 0.0001;
@@ -354,6 +470,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         ? _slides[targetIndex]
         : active;
     final edgeOffset = _dragDirection == 0 ? _edgePull : 0.0;
+    final outgoingScale = hasTransition ? 1.0 - 0.03 * progress : 1.0;
+    final outgoingShift = hasTransition
+        ? -_dragDirection * 14.0 * progress
+        : edgeOffset;
+    final incomingScale = hasTransition ? 0.985 + 0.015 * progress : 1.0;
+    final incomingShift = hasTransition
+        ? _dragDirection * (1.0 - progress) * 24.0
+        : 0.0;
 
     return Scaffold(
       backgroundColor: displayed.background,
@@ -394,59 +518,127 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
+                          // Outgoing (or active) slide layer.
                           IgnorePointer(
                             ignoring: _isDragging || _isAnimatingPage,
                             child: Transform.translate(
-                              offset: Offset(edgeOffset, 0),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  _buildSlideLayer(
-                                    index: _current,
-                                    entrance: _contentController,
-                                  ),
-                                  if (hasTransition)
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: ColoredBox(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.16 * progress,
+                              offset: Offset(outgoingShift, 0),
+                              child: Transform.scale(
+                                scale: outgoingScale,
+                                child: RepaintBoundary(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      _buildSlideLayer(
+                                        index: _current,
+                                        isActive: !hasTransition,
+                                        entrance: _contentController,
+                                      ),
+                                      if (hasTransition)
+                                        Positioned.fill(
+                                          child: IgnorePointer(
+                                            child: ColoredBox(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.14 * progress,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                          if (hasTransition)
+
+                          // Idle liquid peek on Slides 1 & 2 inviting drag/tap.
+                          if (!hasTransition && !active.dark) ...[
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _ambientController,
+                                  builder: (context, _) {
+                                    final t = _ambientController.value;
+                                    final breathe =
+                                        15.0 +
+                                        math.sin(t * math.pi * 4) *
+                                            3.0 *
+                                            (1 - t);
+                                    return CustomPaint(
+                                      painter: LiquidIdlePeekPainter(
+                                        fillColor: active.peekColor,
+                                        gripColor: active.peekGripColor,
+                                        breathe: breathe,
+                                        centerYFraction: 0.5,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              width: 32,
+                              child: Semantics(
+                                button: true,
+                                label: 'Lanjut ke halaman berikutnya',
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  onTap: _advanceWithCue,
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // Incoming slide revealed by the liquid curtain.
+                          if (hasTransition) ...[
                             IgnorePointer(
                               ignoring: _isDragging || _isAnimatingPage,
                               child: ClipPath(
                                 key: const ValueKey(
                                   'onboarding-curtain-reveal',
                                 ),
-                                clipper: _CurtainRevealClipper(
+                                clipper: LiquidCurtainClipper(
                                   progress: progress,
                                   direction: _dragDirection,
-                                  centerYFraction: _dragYFraction,
+                                  centerYFraction: _visualYFraction,
+                                  velocityBoost: _velocityBoost,
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: Transform.translate(
-                                  offset: Offset(
-                                    _dragDirection * (1 - progress) * 18,
-                                    0,
-                                  ),
-                                  child: _buildSlideLayer(
-                                    index: targetIndex,
-                                    entrance:
-                                        const AlwaysStoppedAnimation<double>(
-                                          1.0,
-                                        ),
+                                  offset: Offset(incomingShift, 0),
+                                  child: Transform.scale(
+                                    scale: incomingScale,
+                                    child: RepaintBoundary(
+                                      child: _buildSlideLayer(
+                                        index: targetIndex,
+                                        isActive: false,
+                                        entrance:
+                                            const AlwaysStoppedAnimation<
+                                              double
+                                            >(1.0),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: LiquidCurtainEdgePainter(
+                                    progress: progress,
+                                    direction: _dragDirection,
+                                    centerYFraction: _visualYFraction,
+                                    incomingDark: _slides[targetIndex].dark,
+                                    velocityBoost: _velocityBoost,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -461,10 +653,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   }
 
   /// Builds a complete, self-contained onboarding slide (background, header,
-  /// content, and footer). Rendering every slide with all of its chrome lets
-  /// the incoming slide reveal cleanly over the outgoing one.
+  /// hero visual, copy, and footer) so the liquid curtain reveals it cleanly.
   Widget _buildSlideLayer({
     required int index,
+    required bool isActive,
     required Animation<double> entrance,
   }) {
     final slide = _slides[index];
@@ -474,35 +666,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ColoredBox(color: slide.background),
-          if (!slide.dark)
-            AnimatedBuilder(
-              animation: _ambientController,
-              builder: (context, _) {
-                final ambientT = _ambientController.value;
-                final breathe =
-                    16 +
-                    math.sin(ambientT * math.pi * 4) * 3.5 * (1 - ambientT);
-                return CustomPaint(
-                  painter: _LiquidWavePainter(
-                    progress: 0,
-                    direction: 1,
-                    centerYFraction: 0.5,
-                    fillColor: slide.waveColor,
-                    breathe: breathe,
-                  ),
-                );
-              },
-            ),
+          if (slide.dark)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: OnboardingTheme.primary,
+                gradient: RadialGradient(
+                  center: Alignment(0.0, -0.35),
+                  radius: 1.05,
+                  colors: [
+                    OnboardingTheme.darkSurfaceGlow,
+                    OnboardingTheme.primary,
+                  ],
+                ),
+              ),
+            )
+          else
+            ColoredBox(color: slide.background),
           SafeArea(
             child: Column(
               children: [
-                _OnboardingHeader(dark: slide.dark, onSkip: _finish),
+                _OnboardingHeader(
+                  index: index,
+                  total: _slides.length,
+                  dark: slide.dark,
+                  onSkip: _finish,
+                ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: OnboardingTheme.pageMargin,
-                      vertical: OnboardingTheme.gutterLg,
+                      horizontal: OnboardingTheme.pageMarginModern,
+                      vertical: OnboardingTheme.gutterMd,
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -518,6 +711,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                               children: [
                                 _SlideContent(
                                   slide: slide,
+                                  isActive: isActive,
                                   animation: entrance,
                                   enterFromRight: _enterFromRight,
                                 ),
@@ -536,6 +730,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                   ambient: _ambientController,
                   onStart: _finish,
                   onNext: _advanceWithCue,
+                  onSelectDot: _jumpToSlide,
                 ),
               ],
             ),
@@ -547,8 +742,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 }
 
 class _OnboardingHeader extends StatelessWidget {
-  const _OnboardingHeader({required this.dark, required this.onSkip});
+  const _OnboardingHeader({
+    required this.index,
+    required this.total,
+    required this.dark,
+    required this.onSkip,
+  });
 
+  final int index;
+  final int total;
   final bool dark;
   final VoidCallback onSkip;
 
@@ -557,48 +759,97 @@ class _OnboardingHeader extends StatelessWidget {
     final ink = dark ? OnboardingTheme.onPrimary : OnboardingTheme.primary;
     const logo = Image(
       image: AssetImage('assets/images/onboarding/dekatin_logo.png'),
-      height: 40,
+      height: 36,
       fit: BoxFit.contain,
       semanticLabel: 'Dekat.in',
     );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        OnboardingTheme.pageMargin,
-        OnboardingTheme.gutterXl,
-        OnboardingTheme.pageMargin,
-        OnboardingTheme.gutterMd,
+        OnboardingTheme.pageMarginModern,
+        OnboardingTheme.gutterLg,
+        OnboardingTheme.pageMarginModern,
+        OnboardingTheme.gutterSm,
       ),
-      child: Row(
-        children: [
-          if (dark)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: OnboardingTheme.warmBand,
-                borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            if (dark)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: OnboardingTheme.warmBand,
+                  borderRadius: BorderRadius.circular(
+                    OnboardingTheme.radiusFull,
+                  ),
+                  border: Border.all(
+                    color: OnboardingTheme.onPrimaryContainer.withValues(
+                      alpha: 0.45,
+                    ),
+                  ),
+                ),
+                child: logo,
+              )
+            else
+              logo,
+            const Spacer(),
+            if (dark)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: OnboardingTheme.onPrimaryContainer.withValues(
+                    alpha: 0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    OnboardingTheme.radiusFull,
+                  ),
+                  border: Border.all(
+                    color: OnboardingTheme.onPrimaryContainer.withValues(
+                      alpha: 0.30,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  '${index + 1} / $total',
+                  style: OnboardingTheme.monoSmall(
+                    color: OnboardingTheme.onPrimaryContainer,
+                  ).copyWith(fontSize: 12, height: 1.1),
+                ),
+              )
+            else
+              TextButton(
+                onPressed: onSkip,
+                style: TextButton.styleFrom(
+                  foregroundColor: ink,
+                  backgroundColor: OnboardingTheme.surfaceContainerLowest
+                      .withValues(alpha: 0.72),
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: OnboardingTheme.gutterLg,
+                    vertical: OnboardingTheme.gutterXs,
+                  ),
+                  side: BorderSide(
+                    color: OnboardingTheme.outlineVariant.withValues(
+                      alpha: 0.65,
+                    ),
+                  ),
+                  shape: const StadiumBorder(),
+                  textStyle: OnboardingTheme.labelLarge(
+                    color: ink,
+                  ).copyWith(fontSize: 13),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                child: const Text('Lewati'),
               ),
-              child: logo,
-            )
-          else
-            logo,
-          const Spacer(),
-          TextButton(
-            onPressed: onSkip,
-            style: TextButton.styleFrom(
-              foregroundColor: ink,
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(
-                horizontal: OnboardingTheme.gutterMd,
-                vertical: OnboardingTheme.gutterXs,
-              ),
-              shape: const StadiumBorder(),
-              textStyle: OnboardingTheme.labelLarge(color: ink),
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-            child: const Text('Lewati'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -607,15 +858,17 @@ class _OnboardingHeader extends StatelessWidget {
 class _SlideContent extends StatelessWidget {
   const _SlideContent({
     required this.slide,
+    required this.isActive,
     required this.animation,
     required this.enterFromRight,
   });
 
   final _OnboardingSlide slide;
+  final bool isActive;
   final Animation<double> animation;
   final bool enterFromRight;
 
-  static const _totalMs = 650.0;
+  static const _totalMs = 620.0;
 
   double _entrance(double t, int delayMs, int durationMs) {
     final start = delayMs / _totalMs;
@@ -630,13 +883,14 @@ class _SlideContent extends StatelessWidget {
     final compact = screen.height < 700 || screen.width < 360;
     final titleStyle =
         OnboardingTheme.displayLargeMobile(color: slide.titleColor).copyWith(
-          fontSize: compact ? 26 : 30,
-          height: compact ? 32 / 26 : 36 / 30,
+          fontSize: compact ? 26 : 31,
+          height: compact ? 32 / 26 : 37 / 31,
+          letterSpacing: -0.4,
         );
     final bodyStyle = OnboardingTheme.bodyLarge(color: slide.bodyColor)
         .copyWith(
           fontSize: compact ? 15 : 16,
-          height: compact ? 23 / 15 : 24 / 16,
+          height: compact ? 22 / 15 : 24 / 16,
         );
     final imageGap = compact
         ? OnboardingTheme.gutterLg
@@ -647,10 +901,10 @@ class _SlideContent extends StatelessWidget {
       animation: animation,
       builder: (context, _) {
         final t = animation.value;
-        final cardP = _entrance(t, 40, 460);
-        final badgeP = _entrance(t, 90, 460);
-        final titleP = _entrance(t, 130, 460);
-        final bodyP = _entrance(t, 170, 460);
+        final cardP = _entrance(t, 40, 440);
+        final badgeP = _entrance(t, 90, 440);
+        final titleP = _entrance(t, 130, 440);
+        final bodyP = _entrance(t, 170, 440);
         final fromX = enterFromRight ? 18.0 : -18.0;
 
         return Column(
@@ -661,52 +915,40 @@ class _SlideContent extends StatelessWidget {
               opacity: cardP,
               child: Transform.translate(
                 offset: Offset(fromX * (1 - cardP), 0),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: FractionallySizedBox(
-                    widthFactor: 0.9, // 90% dari lebar tersedia
-                    child: _SlideImageCard(slide: slide),
-                  ),
-                ),
+                child: _SlideHeroCard(slide: slide, isActive: isActive),
               ),
             ),
             SizedBox(height: imageGap),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Opacity(
-                  opacity: badgeP,
-                  child: Transform.translate(
-                    offset: Offset(fromX * 0.6 * (1 - badgeP), 0),
-                    child: _SlideBadge(slide: slide),
-                  ),
+            Opacity(
+              opacity: badgeP,
+              child: Transform.translate(
+                offset: Offset(fromX * 0.6 * (1 - badgeP), 0),
+                child: _SlideBadge(slide: slide),
+              ),
+            ),
+            SizedBox(height: textGap),
+            Opacity(
+              opacity: titleP,
+              child: Transform.translate(
+                offset: Offset(fromX * (1 - titleP), 0),
+                child: Text(
+                  slide.title,
+                  textAlign: TextAlign.start,
+                  style: titleStyle,
                 ),
-                SizedBox(height: textGap),
-                Opacity(
-                  opacity: titleP,
-                  child: Transform.translate(
-                    offset: Offset(fromX * (1 - titleP), 0),
-                    child: Text(
-                      slide.title,
-                      textAlign: TextAlign.start,
-                      style: titleStyle,
-                    ),
-                  ),
+              ),
+            ),
+            SizedBox(height: textGap),
+            Opacity(
+              opacity: bodyP,
+              child: Transform.translate(
+                offset: Offset(fromX * (1 - bodyP), 0),
+                child: Text(
+                  slide.body,
+                  textAlign: TextAlign.start,
+                  style: bodyStyle,
                 ),
-                SizedBox(height: textGap),
-                Opacity(
-                  opacity: bodyP,
-                  child: Transform.translate(
-                    offset: Offset(fromX * (1 - bodyP), 0),
-                    child: Text(
-                      slide.body,
-                      textAlign: TextAlign.start,
-                      style: bodyStyle,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         );
@@ -715,65 +957,43 @@ class _SlideContent extends StatelessWidget {
   }
 }
 
-class _SlideImageCard extends StatelessWidget {
-  const _SlideImageCard({required this.slide});
+class _SlideHeroCard extends StatelessWidget {
+  const _SlideHeroCard({required this.slide, required this.isActive});
 
   final _OnboardingSlide slide;
+  final bool isActive;
 
   static const _shadow = <BoxShadow>[
-    BoxShadow(color: Color(0x1A012D1D), blurRadius: 20, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x1C012D1D), blurRadius: 24, offset: Offset(0, 12)),
   ];
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final compact = screen.height < 700 || screen.width < 360;
+    final heroHeight = compact
+        ? (screen.height * 0.30).clamp(165.0, 220.0)
+        : (screen.height * 0.36).clamp(215.0, 305.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final double naturalHeight = switch (slide.frame) {
-          _SlideFrame.radar => width / 1.38,
-          _SlideFrame.arch => width / 1.40,
-          _SlideFrame.plaque => width / 1.79,
-        };
-        final ratioCap = switch (slide.frame) {
-          _SlideFrame.radar => 0.27,
-          _SlideFrame.arch => 0.27,
-          _SlideFrame.plaque => 0.24,
-        };
-        final maxHeight = math.max(140.0, screen.height * ratioCap);
-        final height = naturalHeight
-            .clamp(140.0, math.min(260.0, maxHeight))
-            .toDouble();
-
         return switch (slide.frame) {
-          _SlideFrame.radar => _buildRadarMap(height),
-          _SlideFrame.arch => _buildArch(width, height),
-          _SlideFrame.plaque => _buildPlaque(width, height),
+          _SlideFrame.radar => _buildRadarMap(heroHeight),
+          _SlideFrame.liveMap => _buildLiveMap(heroHeight),
+          _SlideFrame.plaque => _buildPlaque(width, heroHeight),
         };
       },
     );
   }
 
-  Widget _image({Alignment alignment = Alignment.center}) {
-    return Image.asset(
-      slide.imageAsset,
-      fit: BoxFit.cover,
-      alignment: alignment,
-      semanticLabel: slide.imageAlt,
-      filterQuality: FilterQuality.medium,
-    );
-  }
-
-  /// Organic, borderless radar map panel that animates the first slide. The
-  /// asymmetrical corners and soft bottom fade keep it from feeling boxed-in
-  /// while staying inside the design-system surface language.
+  /// Editorial asymmetrical-corner frame for the animated neighborhood radar.
   Widget _buildRadarMap(double height) {
-    final frameRadius = BorderRadius.only(
-      topLeft: Radius.circular(OnboardingTheme.section + 8),
-      topRight: const Radius.circular(OnboardingTheme.radiusLg),
-      bottomLeft: const Radius.circular(OnboardingTheme.radiusLg),
-      bottomRight: Radius.circular(OnboardingTheme.section + 12),
+    const frameRadius = BorderRadius.only(
+      topLeft: Radius.circular(OnboardingTheme.section + 6),
+      topRight: Radius.circular(OnboardingTheme.radiusLg),
+      bottomLeft: Radius.circular(OnboardingTheme.radiusLg),
+      bottomRight: Radius.circular(OnboardingTheme.section + 10),
     );
 
     return Container(
@@ -783,47 +1003,19 @@ class _SlideImageCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: OnboardingTheme.warmBand,
         borderRadius: frameRadius,
+        border: Border.all(
+          color: OnboardingTheme.outlineVariant.withValues(alpha: 0.72),
+        ),
         boxShadow: _shadow,
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          OnboardingRadarMap(semanticLabel: slide.imageAlt),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: height * 0.12,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      OnboardingTheme.surface.withValues(alpha: 0),
-                      OnboardingTheme.surface.withValues(alpha: 0.92),
-                      OnboardingTheme.surface,
-                    ],
-                    stops: const [0, 0.55, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: OnboardingRadarMap(semanticLabel: slide.imageAlt),
     );
   }
 
-  /// Soft arch frame with a sage backing plate for the live-map slide.
-  Widget _buildArch(double width, double height) {
-    final archRadius = Radius.circular(math.min(width * 0.38, 150));
-    final radius = BorderRadius.only(
-      topLeft: archRadius,
-      topRight: archRadius,
-      bottomLeft: const Radius.circular(OnboardingTheme.radiusXl + 4),
-      bottomRight: const Radius.circular(OnboardingTheme.radiusXl + 4),
+  /// Clean editorial live-GPS map card with subtle sage offset plate.
+  Widget _buildLiveMap(double height) {
+    const radius = BorderRadius.all(
+      Radius.circular(OnboardingTheme.radiusXl + 2),
     );
 
     return SizedBox(
@@ -849,15 +1041,18 @@ class _SlideImageCard extends StatelessWidget {
             top: 0,
             bottom: 10,
             child: Container(
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: slide.cardBackground,
                 borderRadius: radius,
-                border: Border.all(color: slide.cardBorder),
+                border: Border.all(
+                  color: OnboardingTheme.outlineVariant.withValues(alpha: 0.78),
+                ),
                 boxShadow: _shadow,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox.expand(
-                child: _image(alignment: Alignment.topCenter),
+              child: OnboardingLiveMapShowcase(
+                isActive: isActive,
+                semanticLabel: slide.imageAlt,
               ),
             ),
           ),
@@ -866,8 +1061,8 @@ class _SlideImageCard extends StatelessWidget {
     );
   }
 
-  /// Warm paper card floating over a terracotta offset plaque for the final
-  /// dark slide.
+  /// Warm watercolor illustration floating over a terracotta offset plaque
+  /// with a subtle bottom vignette for crisp overlay legibility.
   Widget _buildPlaque(double width, double height) {
     const backRadius = BorderRadius.only(
       topLeft: Radius.circular(OnboardingTheme.radiusXl + 4),
@@ -882,10 +1077,11 @@ class _SlideImageCard extends StatelessWidget {
       bottomRight: Radius.circular(OnboardingTheme.radiusSm),
     );
     const overhang = 14.0;
+    final cardHeight = math.max(120.0, height - 10 - overhang);
 
     return SizedBox(
       width: double.infinity,
-      height: height + 10 + overhang,
+      height: height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -913,21 +1109,52 @@ class _SlideImageCard extends StatelessWidget {
                 border: Border.all(color: slide.cardBorder),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 22,
+                    color: Color(0x38000000),
+                    blurRadius: 24,
                     offset: Offset(0, 12),
                   ),
                 ],
               ),
               clipBehavior: Clip.antiAlias,
-              child: SizedBox.expand(child: _image()),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    slide.imageAsset!,
+                    fit: BoxFit.cover,
+                    semanticLabel: slide.imageAlt,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: cardHeight * 0.34,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              OnboardingTheme.primary.withValues(alpha: 0.28),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Positioned.fill(
             child: IgnorePointer(
               child: OnboardingMeetingPointOverlay(
                 frameWidth: math.max(0.0, width - 10),
-                frameHeight: height,
+                frameHeight: cardHeight,
+                isActive: isActive,
               ),
             ),
           ),
@@ -947,16 +1174,30 @@ class _SlideBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: OnboardingTheme.gutterMd,
-        vertical: OnboardingTheme.gutterXs,
+        vertical: OnboardingTheme.gutterXs + 1,
       ),
       decoration: BoxDecoration(
         color: slide.badgeBackground,
         borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
       ),
-      child: Text(
-        slide.badge,
-        style: OnboardingTheme.labelMedium(color: slide.badgeForeground)
-            .copyWith(letterSpacing: 0.7),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: slide.badgeDotColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            slide.badge,
+            style: OnboardingTheme.labelMedium(color: slide.badgeForeground)
+                .copyWith(letterSpacing: 0.7),
+          ),
+        ],
       ),
     );
   }
@@ -970,6 +1211,7 @@ class _OnboardingFooter extends StatelessWidget {
     required this.ambient,
     required this.onStart,
     required this.onNext,
+    required this.onSelectDot,
   });
 
   final int index;
@@ -978,14 +1220,15 @@ class _OnboardingFooter extends StatelessWidget {
   final Animation<double> ambient;
   final VoidCallback onStart;
   final VoidCallback onNext;
+  final ValueChanged<int> onSelectDot;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        OnboardingTheme.pageMargin,
+        OnboardingTheme.pageMarginModern,
         OnboardingTheme.gutterMd,
-        OnboardingTheme.pageMargin,
+        OnboardingTheme.pageMarginModern,
         OnboardingTheme.gutterXl,
       ),
       child: Column(
@@ -996,21 +1239,46 @@ class _OnboardingFooter extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _ProgressDots(index: index, total: total, dark: dark),
-              if (!dark) _SwipeCue(ambient: ambient, onTap: onNext),
+              _ProgressDots(
+                index: index,
+                total: total,
+                dark: dark,
+                onSelect: onSelectDot,
+              ),
+              if (!dark) ...[
+                const SizedBox(width: OnboardingTheme.gutterSm),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _SwipeCue(ambient: ambient, onTap: onNext),
+                  ),
+                ),
+              ],
             ],
           ),
           if (dark) ...[
-            const SizedBox(height: OnboardingTheme.gutterMd),
+            const SizedBox(height: OnboardingTheme.gutterLg),
             _CtaReveal(
-              child: SizedBox(
-                width: double.infinity,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(
+                    OnboardingTheme.radiusFull,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: OnboardingTheme.accent.withValues(alpha: 0.36),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: FilledButton(
                   onPressed: onStart,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size.fromHeight(54),
                     backgroundColor: OnboardingTheme.accent,
                     foregroundColor: OnboardingTheme.onAccent,
+                    elevation: 0,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                       horizontal: OnboardingTheme.gutterXl,
@@ -1018,7 +1286,7 @@ class _OnboardingFooter extends StatelessWidget {
                     ),
                     textStyle: OnboardingTheme.labelLarge(
                       color: OnboardingTheme.onAccent,
-                    ),
+                    ).copyWith(fontSize: 15.5),
                   ),
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,
@@ -1046,39 +1314,57 @@ class _ProgressDots extends StatelessWidget {
     required this.index,
     required this.total,
     required this.dark,
+    required this.onSelect,
   });
 
   final int index;
   final int total;
   final bool dark;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Langkah ${index + 1} dari $total',
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < total; i++)
-            AnimatedContainer(
-              duration: OnboardingTheme.surfaceEnter,
-              curve: OnboardingTheme.enterCurve,
-              width: i == index ? 28 : 10,
-              height: 8,
-              margin: EdgeInsets.only(
-                right: i == total - 1 ? 0 : OnboardingTheme.gutterXs,
-              ),
-              decoration: BoxDecoration(
-                color: i == index
-                    ? (dark ? OnboardingTheme.accent : OnboardingTheme.primary)
-                    : (dark
-                          ? OnboardingTheme.onPrimaryContainer
-                          : OnboardingTheme.outlineVariant),
-                borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < total; i++)
+          Semantics(
+            button: true,
+            selected: i == index,
+            label: 'Halaman ${i + 1}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(i),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: 8,
+                  bottom: 8,
+                  right: i == total - 1 ? 4 : 6,
+                ),
+                child: AnimatedContainer(
+                  duration: OnboardingTheme.surfaceEnter,
+                  curve: OnboardingTheme.enterCurve,
+                  width: i == index ? 28 : 10,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: i == index
+                        ? (dark
+                              ? OnboardingTheme.accent
+                              : OnboardingTheme.primary)
+                        : (dark
+                              ? OnboardingTheme.onPrimaryContainer.withValues(
+                                  alpha: 0.45,
+                                )
+                              : OnboardingTheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(
+                      OnboardingTheme.radiusFull,
+                    ),
+                  ),
+                ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -1098,54 +1384,54 @@ class _SwipeCue extends StatelessWidget {
         animation: ambient,
         builder: (context, _) {
           final t = ambient.value;
-          final dx = -3 * (1 - math.cos(t * math.pi * 4));
-          final opacity = 0.75 + 0.25 * ((1 - math.cos(t * math.pi * 4)) / 2);
+          final dx = 3.0 * (1 - math.cos(t * math.pi * 4));
 
           return Material(
-            color: Colors.transparent,
+            color: OnboardingTheme.surfaceContainerLowest.withValues(
+              alpha: 0.9,
+            ),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: OnboardingTheme.outlineVariant.withValues(alpha: 0.72),
+              ),
+            ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(OnboardingTheme.radiusFull),
+              customBorder: const StadiumBorder(),
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: OnboardingTheme.gutterXs,
-                  vertical: OnboardingTheme.gutterXs,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Geser untuk lanjut',
-                      style: OnboardingTheme.labelMedium(
-                        color: OnboardingTheme.onSurfaceVariant,
+                padding: const EdgeInsets.fromLTRB(12, 5, 5, 5),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Geser untuk lanjut',
+                        maxLines: 1,
+                        style: OnboardingTheme.labelMedium(
+                          color: OnboardingTheme.primary,
+                        ).copyWith(letterSpacing: 0.1),
                       ),
-                    ),
-                    const SizedBox(width: OnboardingTheme.gutterSm),
-                    Transform.translate(
-                      offset: Offset(dx, 0),
-                      child: Opacity(
-                        opacity: opacity,
+                      const SizedBox(width: OnboardingTheme.gutterSm),
+                      Transform.translate(
+                        offset: Offset(dx, 0),
                         child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: OnboardingTheme.surfaceContainerLowest
-                                .withValues(alpha: 0.92),
+                          width: 30,
+                          height: 30,
+                          decoration: const BoxDecoration(
+                            color: OnboardingTheme.primary,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: OnboardingTheme.outlineVariant,
-                            ),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
-                            Icons.chevron_left_rounded,
-                            size: 20,
-                            color: OnboardingTheme.primary,
+                            Icons.arrow_forward_rounded,
+                            size: 17,
+                            color: OnboardingTheme.onPrimary,
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1180,195 +1466,5 @@ class _CtaReveal extends StatelessWidget {
       ),
       child: child,
     );
-  }
-}
-
-/// Reveals the incoming onboarding slide along a liquid wave edge that sweeps
-/// from the swipe origin across the stage. The outgoing slide stays intact
-/// underneath, so content never overlaps or cross-fades awkwardly.
-class _CurtainRevealClipper extends CustomClipper<Path> {
-  const _CurtainRevealClipper({
-    required this.progress,
-    required this.direction,
-    required this.centerYFraction,
-  });
-
-  final double progress;
-  final int direction;
-  final double centerYFraction;
-
-  double _clamp(double value, double min, double max) {
-    if (max < min) return min;
-    return value.clamp(min, max).toDouble();
-  }
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (w <= 0 || h <= 0) return Path();
-
-    final p = progress.clamp(0.0, 1.0);
-    final cy = _clamp(centerYFraction * h, 96.0, h - 96.0);
-    final bulge = math.sin(p * math.pi) * 72.0;
-    final path = Path();
-
-    if (direction >= 0) {
-      // Next slide enters from the right edge and sweeps left.
-      final edgeX = w - p * (w + 144);
-      path
-        ..moveTo(w, 0)
-        ..lineTo(edgeX, 0)
-        ..cubicTo(
-          edgeX + bulge * 0.25,
-          cy - h * 0.2,
-          edgeX - bulge,
-          cy - 56,
-          edgeX - bulge,
-          cy,
-        )
-        ..cubicTo(
-          edgeX - bulge,
-          cy + 56,
-          edgeX + bulge * 0.25,
-          cy + h * 0.2,
-          edgeX,
-          h,
-        )
-        ..lineTo(w, h)
-        ..close();
-    } else {
-      // Previous slide enters from the left edge and sweeps right.
-      final edgeX = -144 + p * (w + 144);
-      path
-        ..moveTo(0, 0)
-        ..lineTo(edgeX, 0)
-        ..cubicTo(
-          edgeX - bulge * 0.25,
-          cy - h * 0.2,
-          edgeX + bulge,
-          cy - 56,
-          edgeX + bulge,
-          cy,
-        )
-        ..cubicTo(
-          edgeX + bulge,
-          cy + 56,
-          edgeX - bulge * 0.25,
-          cy + h * 0.2,
-          edgeX,
-          h,
-        )
-        ..lineTo(0, h)
-        ..close();
-    }
-
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant _CurtainRevealClipper oldClipper) {
-    return oldClipper.progress != progress ||
-        oldClipper.direction != direction ||
-        oldClipper.centerYFraction != centerYFraction;
-  }
-}
-
-/// Paints the signature liquid curtain accent that rests along the edge of
-/// each light onboarding slide.
-class _LiquidWavePainter extends CustomPainter {
-  const _LiquidWavePainter({
-    required this.progress,
-    required this.direction,
-    required this.centerYFraction,
-    required this.fillColor,
-    required this.breathe,
-  });
-
-  final double progress;
-  final int direction;
-  final double centerYFraction;
-  final Color fillColor;
-  final double breathe;
-
-  double _clamp(double value, double min, double max) {
-    if (max < min) return min;
-    return value.clamp(min, max).toDouble();
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (w <= 0 || h <= 0) return;
-
-    final paint = Paint()
-      ..color = fillColor
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    final p = progress.clamp(0.0, 1.0);
-    final cy = centerYFraction * h;
-
-    late final Path path;
-
-    if (direction == -1) {
-      // Sweeping from the left edge toward the right edge.
-      final edgeX = p * (w + 80);
-      final bulge = math.sin(p * math.pi) * 115;
-      final tipX = edgeX + bulge;
-      final topY = _clamp(cy - 170, 80, h - 260);
-      final botY = _clamp(cy + 170, 260, h - 80);
-
-      path = Path()
-        ..moveTo(0, 0)
-        ..lineTo(0, h)
-        ..lineTo(edgeX, h)
-        ..cubicTo(edgeX + bulge * 0.15, botY + 110, tipX, cy + 55, tipX, cy)
-        ..cubicTo(tipX, cy - 55, edgeX + bulge * 0.15, topY - 110, edgeX, 0)
-        ..close();
-    } else {
-      // Idle peek and forward sweep from right edge to left edge.
-      final basePeek = p <= 0.0001 ? breathe : 16.0;
-      final baseX = w - basePeek - p * (w + 70);
-      final curveBulge = (1 - p) * 26 + math.sin(p * math.pi) * 130;
-      final apexX = baseX - curveBulge;
-      final yCenter = _clamp(cy, 180, h - 180);
-      final upperY = yCenter - 150;
-      final lowerY = yCenter + 150;
-
-      path = Path()
-        ..moveTo(w, 0)
-        ..lineTo(w, h)
-        ..lineTo(baseX, h)
-        ..cubicTo(
-          baseX - curveBulge * 0.18,
-          lowerY + 120,
-          apexX,
-          yCenter + 60,
-          apexX,
-          yCenter,
-        )
-        ..cubicTo(
-          apexX,
-          yCenter - 60,
-          baseX - curveBulge * 0.18,
-          upperY - 120,
-          baseX,
-          0,
-        )
-        ..close();
-    }
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _LiquidWavePainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.direction != direction ||
-        oldDelegate.centerYFraction != centerYFraction ||
-        oldDelegate.fillColor != fillColor ||
-        oldDelegate.breathe != breathe;
   }
 }

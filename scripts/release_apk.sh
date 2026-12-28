@@ -76,7 +76,7 @@ file_size_bytes() {
 
 json_escape() {
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' <<< "$1"
+    printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'
   else
     local s="$1"
     s="${s//\\/\\\\}"
@@ -248,17 +248,43 @@ done
 
 if [[ -n "$REMOTE_TARGET" ]]; then
   REMOTE_HOST="${REMOTE_TARGET%%:*}"
-  REMOTE_BACKEND_DIR="${REMOTE_TARGET#*:}"
-  if [[ -z "$REMOTE_HOST" || -z "$REMOTE_BACKEND_DIR" || "$REMOTE_HOST" == "$REMOTE_TARGET" ]]; then
-    echo "Error: --remote must be in format user@host:/path/to/dekatin-backend" >&2
+  REMOTE_DIR="${REMOTE_TARGET#*:}"
+  if [[ -z "$REMOTE_HOST" || -z "$REMOTE_DIR" || "$REMOTE_HOST" == "$REMOTE_TARGET" ]]; then
+    echo "Error: --remote must be in format user@host:/path/to/dekatin-repo-or-backend" >&2
     exit 1
   fi
-  REMOTE_RELEASES="${REMOTE_BACKEND_DIR%/}/releases"
-  echo "==> Uploading atomically to $REMOTE_HOST:$REMOTE_RELEASES"
-  ssh "$REMOTE_HOST" "mkdir -p '$REMOTE_RELEASES'"
-  scp "$RELEASES_DIR/$APK_FILENAME" "$REMOTE_HOST:$REMOTE_RELEASES/${APK_FILENAME}.tmp"
-  scp "$RELEASES_DIR/latest.json" "$REMOTE_HOST:$REMOTE_RELEASES/latest.json.tmp"
-  ssh "$REMOTE_HOST" "mv -f '$REMOTE_RELEASES/${APK_FILENAME}.tmp' '$REMOTE_RELEASES/$APK_FILENAME' && mv -f '$REMOTE_RELEASES/latest.json.tmp' '$REMOTE_RELEASES/latest.json' && (ls -1t '$REMOTE_RELEASES'/*.apk 2>/dev/null | tail -n +$((KEEP_COUNT + 1)) | xargs -r rm -f)"
+
+  # Expand leading ~/ safely on the remote host and auto-detect repo root vs dekatin-backend.
+  RESOLVED_REMOTE_RELEASES="$(
+    ssh "$REMOTE_HOST" bash -s -- "$REMOTE_DIR" <<'REMOTE_RESOLVE'
+set -euo pipefail
+dir="$1"
+if [[ "$dir" == "~" ]]; then
+  dir="$HOME"
+elif [[ "$dir" == "~/"* ]]; then
+  dir="$HOME/${dir#\~/}"
+fi
+dir="${dir%/}"
+if [[ -d "$dir/dekatin-backend" ]]; then
+  releases_dir="$dir/dekatin-backend/releases"
+else
+  releases_dir="$dir/releases"
+fi
+mkdir -p "$releases_dir"
+cd "$releases_dir"
+pwd -P
+REMOTE_RESOLVE
+  )"
+
+  if [[ -z "$RESOLVED_REMOTE_RELEASES" ]]; then
+    echo "Error: failed to resolve remote releases directory for '$REMOTE_TARGET'." >&2
+    exit 1
+  fi
+
+  echo "==> Uploading atomically to $REMOTE_HOST:$RESOLVED_REMOTE_RELEASES"
+  scp "$RELEASES_DIR/$APK_FILENAME" "$REMOTE_HOST:$RESOLVED_REMOTE_RELEASES/${APK_FILENAME}.tmp"
+  scp "$RELEASES_DIR/latest.json" "$REMOTE_HOST:$RESOLVED_REMOTE_RELEASES/latest.json.tmp"
+  ssh "$REMOTE_HOST" "chmod 644 '$RESOLVED_REMOTE_RELEASES/${APK_FILENAME}.tmp' '$RESOLVED_REMOTE_RELEASES/latest.json.tmp' && mv -f '$RESOLVED_REMOTE_RELEASES/${APK_FILENAME}.tmp' '$RESOLVED_REMOTE_RELEASES/$APK_FILENAME' && mv -f '$RESOLVED_REMOTE_RELEASES/latest.json.tmp' '$RESOLVED_REMOTE_RELEASES/latest.json' && (ls -1t '$RESOLVED_REMOTE_RELEASES'/*.apk 2>/dev/null | tail -n +$((KEEP_COUNT + 1)) | xargs -r rm -f)"
 fi
 
 SIZE_MB="$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / 1048576}")"

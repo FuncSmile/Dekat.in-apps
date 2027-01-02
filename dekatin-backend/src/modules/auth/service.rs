@@ -1,21 +1,26 @@
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::{Algorithm, Argon2, Params, Version};
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use uuid::Uuid;
 use validator::Validate;
 
 use crate::common::error::AppError;
+use crate::infrastructure::otp::{
+    constant_time_eq, generate_6_digit_otp, hash_otp, normalize_indonesian_phone, OtpMessage,
+};
 use crate::middleware::auth::{
     decode_refresh_token, encode_access_token, encode_refresh_token, hash_token,
 };
 use crate::modules::auth::dto::{
-    AuthResponse, LoginRequest, LogoutRequest, RefreshTokenRequest, RegisterRequest,
+    AuthResponse, ForgotPasswordRequest, ForgotPasswordResponse, LoginRequest, LogoutRequest,
+    RefreshTokenRequest, RegisterRequest, ResetPasswordRequest,
 };
 use crate::modules::auth::repository as auth_repo;
 use crate::modules::roles::model::ROLE_CUSTOMER;
 use crate::modules::roles::repository as roles_repo;
 use crate::modules::users::dto::UserProfileResponse;
+use crate::modules::users::model::User;
 use crate::modules::users::repository as users_repo;
 use crate::state::AppState;
 
@@ -248,6 +253,173 @@ pub async fn logout(
             .map_err(AppError::from)?;
     }
 
+    Ok(())
+}
+
+/// Normalize an identifier (email or Indonesian WhatsApp number) into a stable key for rate limiting.
+pub fn normalize_reset_identifier_key(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let canonical = if trimmed.contains('@') {
+        trimmed.to_lowercase()
+    } else {
+        normalize_indonesian_phone(trimmed).unwrap_or_else(|| trimmed.to_lowercase())
+    };
+    hash_token(&format!("reset_id:{canonical}"))
+}
+
+async fn find_user_by_identifier<'e, E>(
+    executor: E,
+    raw_identifier: &str,
+) -> Result<Option<User>, AppError>
+where
+    E: sqlx::PgExecutor<'e>,
+{
+    let trimmed = raw_identifier.trim();
+    if trimmed.contains('@') {
+        users_repo::find_by_email(executor, &trimmed.to_lowercase())
+            .await
+            .map_err(AppError::from)
+    } else if let Some(phone) = normalize_indonesian_phone(trimmed) {
+        users_repo::find_by_normalized_phone(executor, &phone)
+            .await
+            .map_err(AppError::from)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Initiate password reset by sending a 1-minute WhatsApp OTP to the account's registered number.
+/// Always returns a generic response to prevent account enumeration.
+pub async fn forgot_password(
+    state: &AppState,
+    req: ForgotPasswordRequest,
+) -> Result<ForgotPasswordResponse, AppError> {
+    req.validate().map_err(AppError::from)?;
+
+    let response = ForgotPasswordResponse {
+        expires_in_seconds: state.config.password_reset_otp_ttl_seconds,
+        cooldown_seconds: state.config.password_reset_cooldown_seconds,
+    };
+
+    let Some(user) = find_user_by_identifier(&state.db, &req.identifier).await? else {
+        return Ok(response);
+    };
+
+    if !user.is_active {
+        return Ok(response);
+    }
+
+    let Some(recipient) = user
+        .phone_number
+        .as_deref()
+        .and_then(normalize_indonesian_phone)
+    else {
+        tracing::warn!(user_id = %user.id, "password reset requested but user has no valid WhatsApp number");
+        return Ok(response);
+    };
+
+    let code = generate_6_digit_otp();
+    let code_hash = hash_otp(&state.config.jwt_access_secret, user.id, &code);
+    let expires_at =
+        Utc::now() + Duration::seconds(state.config.password_reset_otp_ttl_seconds as i64);
+
+    let mut tx = state.db.begin().await.map_err(AppError::from)?;
+    auth_repo::invalidate_active_password_reset_tokens(&mut *tx, user.id)
+        .await
+        .map_err(AppError::from)?;
+    auth_repo::insert_password_reset_token(
+        &mut *tx,
+        user.id,
+        &code_hash,
+        state.config.password_reset_max_attempts,
+        expires_at,
+    )
+    .await
+    .map_err(AppError::from)?;
+    tx.commit().await.map_err(AppError::from)?;
+
+    let message = OtpMessage {
+        recipient,
+        code,
+        ttl_seconds: state.config.password_reset_otp_ttl_seconds,
+        user_name: user.name,
+    };
+    if let Err(err) = state.otp_sender.send_otp(&message).await {
+        tracing::error!(user_id = %user.id, error = %err, "failed to dispatch password reset OTP");
+    }
+
+    Ok(response)
+}
+
+/// Verify a 6-digit OTP, update the user's password hash, and revoke all existing sessions.
+pub async fn reset_password(state: &AppState, req: ResetPasswordRequest) -> Result<(), AppError> {
+    req.validate().map_err(AppError::from)?;
+
+    let code = req.code.trim();
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(AppError::BadRequest(
+            "Kode OTP harus berupa 6 digit angka".to_string(),
+        ));
+    }
+
+    let invalid_err =
+        || AppError::BadRequest("Kode OTP tidak valid atau sudah kedaluwarsa".to_string());
+
+    let mut tx = state.db.begin().await.map_err(AppError::from)?;
+
+    let Some(user) = find_user_by_identifier(&mut *tx, &req.identifier).await? else {
+        return Err(invalid_err());
+    };
+
+    if !user.is_active {
+        return Err(invalid_err());
+    }
+
+    let Some(record) =
+        auth_repo::find_latest_active_password_reset_token_for_update(&mut *tx, user.id)
+            .await
+            .map_err(AppError::from)?
+    else {
+        return Err(invalid_err());
+    };
+
+    if record.expires_at <= Utc::now() || record.attempt_count >= record.max_attempts {
+        auth_repo::mark_password_reset_token_used(&mut *tx, record.id)
+            .await
+            .map_err(AppError::from)?;
+        tx.commit().await.map_err(AppError::from)?;
+        return Err(invalid_err());
+    }
+
+    let expected_hash = hash_otp(&state.config.jwt_access_secret, user.id, code);
+    if !constant_time_eq(expected_hash.as_bytes(), record.code_hash.as_bytes()) {
+        auth_repo::increment_password_reset_attempt(&mut *tx, record.id)
+            .await
+            .map_err(AppError::from)?;
+        if record.attempt_count + 1 >= record.max_attempts {
+            auth_repo::mark_password_reset_token_used(&mut *tx, record.id)
+                .await
+                .map_err(AppError::from)?;
+        }
+        tx.commit().await.map_err(AppError::from)?;
+        return Err(invalid_err());
+    }
+
+    let new_hash = hash_password(req.new_password).await?;
+    users_repo::update_password_hash(&mut *tx, user.id, &new_hash)
+        .await
+        .map_err(AppError::from)?;
+    auth_repo::mark_password_reset_token_used(&mut *tx, record.id)
+        .await
+        .map_err(AppError::from)?;
+    auth_repo::invalidate_active_password_reset_tokens(&mut *tx, user.id)
+        .await
+        .map_err(AppError::from)?;
+    auth_repo::revoke_all_user_refresh_tokens(&mut *tx, user.id)
+        .await
+        .map_err(AppError::from)?;
+
+    tx.commit().await.map_err(AppError::from)?;
     Ok(())
 }
 

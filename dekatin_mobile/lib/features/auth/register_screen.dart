@@ -113,11 +113,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             SizedBox(height: fieldGap),
             AuthInputField(
               controller: _phoneCtrl,
-              labelText: 'Nomor Telepon (opsional)',
+              labelText: 'Nomor WhatsApp',
               hintText: '08xxxxxxxxxx',
-              prefixIcon: Icons.phone_rounded,
+              prefixIcon: Icons.chat_rounded,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
+              validator: (v) {
+                final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                if (digits.length < 10 || digits.length > 15) {
+                  return 'Masukkan nomor WhatsApp aktif (min. 10 digit)';
+                }
+                return null;
+              },
             ),
             SizedBox(height: fieldGap),
             AuthInputField(

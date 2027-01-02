@@ -105,6 +105,17 @@ pub struct Config {
 
     pub releases_dir: String,
     pub app_public_base_url: Option<String>,
+
+    pub otp_provider: String,
+    pub fonnte_api_url: String,
+    pub fonnte_api_token: Option<String>,
+    pub password_reset_otp_ttl_seconds: u64,
+    pub password_reset_max_attempts: i32,
+    pub password_reset_cooldown_seconds: u64,
+    pub password_reset_rate_limit_max_requests: u64,
+    pub password_reset_rate_limit_window_seconds: u64,
+    pub password_reset_verify_rate_limit_max_requests: u64,
+    pub password_reset_verify_rate_limit_window_seconds: u64,
 }
 
 impl Config {
@@ -193,6 +204,31 @@ impl Config {
         let app_public_base_url = optional_non_empty_var("APP_PUBLIC_BASE_URL")
             .map(|u| u.trim_end_matches('/').to_string());
 
+        let otp_provider = optional_non_empty_var("OTP_PROVIDER")
+            .unwrap_or_else(|| "log".to_string())
+            .to_ascii_lowercase();
+        let fonnte_api_url = optional_non_empty_var("FONNTE_API_URL")
+            .unwrap_or_else(|| "https://api.fonnte.com/send".to_string());
+        let fonnte_api_token = optional_non_empty_var("FONNTE_API_TOKEN");
+        let password_reset_otp_ttl_seconds =
+            parse_u64_var("PASSWORD_RESET_OTP_TTL_SECONDS", Some(60))?;
+        let password_reset_max_attempts = parse_u64_var("PASSWORD_RESET_MAX_ATTEMPTS", Some(5))?
+            .try_into()
+            .map_err(|_| ConfigError::InvalidValue {
+                key: "PASSWORD_RESET_MAX_ATTEMPTS",
+                reason: "must be between 1 and i32::MAX".to_string(),
+            })?;
+        let password_reset_cooldown_seconds =
+            parse_u64_var("PASSWORD_RESET_COOLDOWN_SECONDS", Some(60))?;
+        let password_reset_rate_limit_max_requests =
+            parse_u64_var("PASSWORD_RESET_RATE_LIMIT_MAX_REQUESTS", Some(5))?;
+        let password_reset_rate_limit_window_seconds =
+            parse_u64_var("PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS", Some(900))?;
+        let password_reset_verify_rate_limit_max_requests =
+            parse_u64_var("PASSWORD_RESET_VERIFY_RATE_LIMIT_MAX_REQUESTS", Some(10))?;
+        let password_reset_verify_rate_limit_window_seconds =
+            parse_u64_var("PASSWORD_RESET_VERIFY_RATE_LIMIT_WINDOW_SECONDS", Some(900))?;
+
         let config = Self {
             app_env,
             app_host,
@@ -229,6 +265,16 @@ impl Config {
             mobile_release_notes,
             releases_dir,
             app_public_base_url,
+            otp_provider,
+            fonnte_api_url,
+            fonnte_api_token,
+            password_reset_otp_ttl_seconds,
+            password_reset_max_attempts,
+            password_reset_cooldown_seconds,
+            password_reset_rate_limit_max_requests,
+            password_reset_rate_limit_window_seconds,
+            password_reset_verify_rate_limit_max_requests,
+            password_reset_verify_rate_limit_window_seconds,
         };
 
         config.validate()?;
@@ -340,6 +386,59 @@ impl Config {
         if self.expiration_worker_interval_seconds == 0 {
             return Err(ConfigError::InvalidValue {
                 key: "EXPIRATION_WORKER_INTERVAL_SECONDS",
+                reason: "must be greater than 0".to_string(),
+            });
+        }
+
+        if self.otp_provider != "log" && self.otp_provider != "fonnte" {
+            return Err(ConfigError::InvalidValue {
+                key: "OTP_PROVIDER",
+                reason: "unsupported value (expected log|fonnte)".to_string(),
+            });
+        }
+
+        if self.otp_provider == "fonnte"
+            && self
+                .fonnte_api_token
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_none()
+        {
+            return Err(ConfigError::InvalidValue {
+                key: "FONNTE_API_TOKEN",
+                reason: "must be set when OTP_PROVIDER=fonnte".to_string(),
+            });
+        }
+
+        if self.password_reset_otp_ttl_seconds == 0 {
+            return Err(ConfigError::InvalidValue {
+                key: "PASSWORD_RESET_OTP_TTL_SECONDS",
+                reason: "must be greater than 0".to_string(),
+            });
+        }
+
+        if self.password_reset_max_attempts <= 0 {
+            return Err(ConfigError::InvalidValue {
+                key: "PASSWORD_RESET_MAX_ATTEMPTS",
+                reason: "must be greater than 0".to_string(),
+            });
+        }
+
+        if self.password_reset_cooldown_seconds == 0 {
+            return Err(ConfigError::InvalidValue {
+                key: "PASSWORD_RESET_COOLDOWN_SECONDS",
+                reason: "must be greater than 0".to_string(),
+            });
+        }
+
+        if self.password_reset_rate_limit_max_requests == 0
+            || self.password_reset_rate_limit_window_seconds == 0
+            || self.password_reset_verify_rate_limit_max_requests == 0
+            || self.password_reset_verify_rate_limit_window_seconds == 0
+        {
+            return Err(ConfigError::InvalidValue {
+                key: "PASSWORD_RESET_RATE_LIMIT_*",
                 reason: "must be greater than 0".to_string(),
             });
         }
@@ -467,7 +566,31 @@ mod tests {
                 .to_string(),
             releases_dir: "./releases".to_string(),
             app_public_base_url: None,
+            otp_provider: "log".to_string(),
+            fonnte_api_url: "https://api.fonnte.com/send".to_string(),
+            fonnte_api_token: None,
+            password_reset_otp_ttl_seconds: 60,
+            password_reset_max_attempts: 5,
+            password_reset_cooldown_seconds: 60,
+            password_reset_rate_limit_max_requests: 5,
+            password_reset_rate_limit_window_seconds: 900,
+            password_reset_verify_rate_limit_max_requests: 10,
+            password_reset_verify_rate_limit_window_seconds: 900,
         }
+    }
+
+    #[test]
+    fn otp_fonnte_requires_token_and_rejects_invalid_provider() {
+        let mut cfg = valid_config();
+        assert_eq!(cfg.password_reset_otp_ttl_seconds, 60);
+        cfg.otp_provider = "fonnte".to_string();
+        assert!(cfg.validate().is_err());
+
+        cfg.fonnte_api_token = Some("dummy_token".to_string());
+        assert!(cfg.validate().is_ok());
+
+        cfg.otp_provider = "unknown".to_string();
+        assert!(cfg.validate().is_err());
     }
 
     #[test]

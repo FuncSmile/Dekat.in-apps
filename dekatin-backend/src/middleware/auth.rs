@@ -220,6 +220,16 @@ mod tests {
                 .to_string(),
             releases_dir: "./releases".to_string(),
             app_public_base_url: None,
+            otp_provider: "log".to_string(),
+            fonnte_api_url: "https://api.fonnte.com/send".to_string(),
+            fonnte_api_token: None,
+            password_reset_otp_ttl_seconds: 60,
+            password_reset_max_attempts: 5,
+            password_reset_cooldown_seconds: 60,
+            password_reset_rate_limit_max_requests: 5,
+            password_reset_rate_limit_window_seconds: 900,
+            password_reset_verify_rate_limit_max_requests: 10,
+            password_reset_verify_rate_limit_window_seconds: 900,
         }
     }
 

@@ -24,7 +24,8 @@ use crate::modules::admin::dto::{
     UpdateVendorVerificationRequest,
 };
 use crate::modules::auth::dto::{
-    AuthResponse, LoginRequest, LogoutRequest, RefreshTokenRequest, RegisterRequest,
+    AuthResponse, ForgotPasswordRequest, ForgotPasswordResponse, LoginRequest, LogoutRequest,
+    RefreshTokenRequest, RegisterRequest, ResetPasswordRequest,
 };
 use crate::modules::categories::dto::CategoryResponse;
 use crate::modules::favorites::dto::FavoriteVendorResponse;
@@ -93,6 +94,8 @@ impl Modify for SecurityAddon {
         auth::handler::refresh,
         auth::handler::logout,
         auth::handler::me,
+        auth::handler::forgot_password,
+        auth::handler::reset_password,
         users::handler::get_me,
         users::handler::update_me,
         users::handler::upload_avatar,
@@ -156,6 +159,7 @@ impl Modify for SecurityAddon {
             ApiResponse<HealthResponse>,
             ApiResponse<AppVersionResponse>,
             ApiResponse<AuthResponse>,
+            ApiResponse<ForgotPasswordResponse>,
             ApiResponse<UserProfileResponse>,
             ApiResponse<UserRolesResponse>,
             ApiResponse<Vec<CategoryResponse>>,
@@ -205,6 +209,9 @@ impl Modify for SecurityAddon {
             ErrorDetail,
             RegisterRequest,
             LoginRequest,
+            ForgotPasswordRequest,
+            ForgotPasswordResponse,
+            ResetPasswordRequest,
             RefreshTokenRequest,
             LogoutRequest,
             AuthResponse,

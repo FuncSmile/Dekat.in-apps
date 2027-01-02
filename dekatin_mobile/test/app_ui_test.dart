@@ -14,6 +14,7 @@ import 'package:dekatin_mobile/core/widgets/radar_hud_widgets.dart';
 import 'package:dekatin_mobile/data/models/extra_models.dart';
 import 'package:dekatin_mobile/data/models/location_models.dart';
 import 'package:dekatin_mobile/data/models/vendor_models.dart';
+import 'package:dekatin_mobile/features/auth/forgot_password_screen.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_live_map_showcase.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_radar_map.dart';
@@ -24,6 +25,7 @@ import 'package:dekatin_mobile/features/customer/customer_shell.dart';
 import 'package:dekatin_mobile/features/vendor/vendor_shell.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 import 'package:dekatin_mobile/providers/customer_providers.dart';
+import 'package:dekatin_mobile/providers/forgot_password_provider.dart';
 
 Future<TokenStorage> _fakeStorage() async {
   SharedPreferences.setMockInitialValues({});
@@ -287,6 +289,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Budi Santoso');
     await tester.enterText(fields.at(1), 'budi@example.com');
+    await tester.enterText(fields.at(2), '081234567890');
     await tester.enterText(fields.at(3), 'Password123!');
     await tester.enterText(fields.at(4), 'Different123!');
 
@@ -424,7 +427,7 @@ void main() {
   });
 
   testWidgets(
-    'Login screen shows modern hero, remembers email, opens forgot password sheet, and fits 360x640',
+    'Login screen shows modern hero, remembers email, navigates to forgot password, and fits 360x640',
     (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
@@ -458,8 +461,8 @@ void main() {
       await tester.tap(find.text('Lupa password?'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bantuan Lupa Password'), findsOneWidget);
-      expect(find.text('Mengerti'), findsOneWidget);
+      expect(find.text('Atur Ulang\nPassword'), findsOneWidget);
+      expect(find.text('Kirim Kode OTP'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -736,6 +739,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(launchedUrl, 'https://api.dekat.in/api/v1/app/download/android');
     },
+  );
+
+  testWidgets('ForgotPasswordScreen validates Step 1 on 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(storage)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ForgotPasswordScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kirim Kode OTP'));
+    await tester.pump();
+    expect(find.text('Email atau nomor WhatsApp wajib diisi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ForgotPasswordScreen validates Step 2 on 360x640', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final storage = await _fakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          forgotPasswordProvider.overrideWith(
+            _StepTwoForgotPasswordController.new,
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ForgotPasswordScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verifikasi Kode OTP'), findsOneWidget);
+    expect(find.text('Berlaku 00:59'), findsOneWidget);
+    expect(find.text('Kirim ulang (59d)'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '123456');
+    await tester.enterText(fields.at(1), 'PasswordBaru1!');
+    await tester.enterText(fields.at(2), 'TidakSama1!');
+    await tester.ensureVisible(find.text('Simpan Password Baru'));
+    await tester.tap(find.text('Simpan Password Baru'));
+    await tester.pump();
+
+    expect(find.text('Konfirmasi password tidak cocok'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _StepTwoForgotPasswordController extends ForgotPasswordController {
+  @override
+  ForgotPasswordState build() => const ForgotPasswordState(
+    step: ForgotPasswordStep.verifyAndReset,
+    identifier: '081234567890',
+    otpTtlSeconds: 60,
+    remainingSeconds: 59,
+    cooldownSeconds: 59,
+    infoMessage:
+        'Jika akun terdaftar dengan nomor WhatsApp aktif, kode OTP telah dikirim.',
   );
 }
 

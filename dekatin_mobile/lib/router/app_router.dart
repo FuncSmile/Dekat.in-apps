@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dekatin_mobile/core/theme/app_theme.dart';
+import 'package:dekatin_mobile/features/auth/forgot_password_screen.dart';
 import 'package:dekatin_mobile/features/auth/login_screen.dart';
 import 'package:dekatin_mobile/features/auth/onboarding_screen.dart';
 import 'package:dekatin_mobile/features/auth/register_screen.dart';
@@ -61,13 +62,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       final isAuthPage =
-          loc == '/login' || loc == '/register' || loc == '/onboarding';
+          loc == '/login' ||
+          loc == '/register' ||
+          loc == '/forgot-password' ||
+          loc == '/onboarding';
 
       if (!auth.isAuthenticated) {
         if (!auth.onboardingCompleted) {
           return loc == '/onboarding' ? null : '/onboarding';
         }
-        return (loc == '/login' || loc == '/register') ? null : '/login';
+        return (loc == '/login' ||
+                loc == '/register' ||
+                loc == '/forgot-password')
+            ? null
+            : '/login';
       }
 
       if (loc == '/splash' || isAuthPage) {
@@ -94,6 +102,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/register',
         builder: (_, _) => _preLogin(const RegisterScreen()),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, state) => _preLogin(
+          ForgotPasswordScreen(initialIdentifier: state.extra as String?),
+        ),
       ),
       GoRoute(
         path: '/vendor/onboarding',

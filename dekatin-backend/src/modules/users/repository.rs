@@ -97,6 +97,60 @@ where
     .await
 }
 
+/// Find a user by normalized Indonesian digit-only phone number (`628...`).
+pub async fn find_by_normalized_phone<'e, E>(
+    executor: E,
+    normalized_phone: &str,
+) -> Result<Option<User>, sqlx::Error>
+where
+    E: PgExecutor<'e>,
+{
+    sqlx::query_as::<_, User>(
+        r#"
+        SELECT id, name, email, password_hash, phone_number, profile_image, is_active, created_at, updated_at
+        FROM users
+        WHERE phone_number IS NOT NULL
+          AND CASE
+                WHEN regexp_replace(phone_number, '[^0-9]', '', 'g') LIKE '0%'
+                  THEN '62' || substring(regexp_replace(phone_number, '[^0-9]', '', 'g') FROM 2)
+                WHEN regexp_replace(phone_number, '[^0-9]', '', 'g') LIKE '8%'
+                  THEN '62' || regexp_replace(phone_number, '[^0-9]', '', 'g')
+                ELSE regexp_replace(phone_number, '[^0-9]', '', 'g')
+              END = $1
+        LIMIT 1
+        "#,
+    )
+    .bind(normalized_phone)
+    .fetch_optional(executor)
+    .await
+}
+
+/// Update only the user's password hash.
+pub async fn update_password_hash<'e, E>(
+    executor: E,
+    id: Uuid,
+    password_hash: &str,
+) -> Result<u64, sqlx::Error>
+where
+    E: PgExecutor<'e>,
+{
+    let result = sqlx::query(
+        r#"
+        UPDATE users
+        SET
+            password_hash = $2,
+            updated_at = NOW()
+        WHERE id = $1
+        "#,
+    )
+    .bind(id)
+    .bind(password_hash)
+    .execute(executor)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
 /// Update only the user's profile image URL/path.
 pub async fn update_profile_image<'e, E>(
     executor: E,

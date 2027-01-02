@@ -8,7 +8,8 @@ use crate::common::response::{ApiResponse, EmptyData};
 use crate::middleware::auth::AuthUser;
 use crate::middleware::rate_limit::{enforce_rate_limit, extract_client_ip};
 use crate::modules::auth::dto::{
-    AuthResponse, LoginRequest, LogoutRequest, RefreshTokenRequest, RegisterRequest,
+    AuthResponse, ForgotPasswordRequest, ForgotPasswordResponse, LoginRequest, LogoutRequest,
+    RefreshTokenRequest, RegisterRequest, ResetPasswordRequest,
 };
 use crate::modules::auth::service;
 use crate::modules::users::dto::UserProfileResponse;
@@ -162,5 +163,113 @@ pub async fn me(
     Ok((
         StatusCode::OK,
         Json(ApiResponse::success("Current user retrieved", profile)),
+    ))
+}
+
+/// Request a 1-minute WhatsApp OTP to reset a forgotten password.
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/forgot-password",
+    tag = "Auth",
+    request_body = ForgotPasswordRequest,
+    responses(
+        (status = 200, description = "Generic confirmation to prevent account enumeration", body = ApiResponse<ForgotPasswordResponse>),
+        (status = 422, description = "Validation failed", body = crate::common::response::ApiErrorResponse),
+        (status = 429, description = "Rate limit or resend cooldown reached", body = crate::common::response::ApiErrorResponse)
+    )
+)]
+pub async fn forgot_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ForgotPasswordRequest>,
+) -> Result<(StatusCode, Json<ApiResponse<ForgotPasswordResponse>>), AppError> {
+    let client_ip = extract_client_ip(&headers);
+    let id_key = service::normalize_reset_identifier_key(&req.identifier);
+    let mut redis_conn = state.redis.clone();
+
+    enforce_rate_limit(
+        &mut redis_conn,
+        "password_reset_ip",
+        &client_ip,
+        state.config.password_reset_rate_limit_max_requests,
+        state.config.password_reset_rate_limit_window_seconds,
+    )
+    .await?;
+
+    enforce_rate_limit(
+        &mut redis_conn,
+        "password_reset_id",
+        &id_key,
+        state.config.password_reset_rate_limit_max_requests,
+        state.config.password_reset_rate_limit_window_seconds,
+    )
+    .await?;
+
+    enforce_rate_limit(
+        &mut redis_conn,
+        "password_reset_cooldown",
+        &id_key,
+        1,
+        state.config.password_reset_cooldown_seconds,
+    )
+    .await?;
+
+    let data = service::forgot_password(&state, req).await?;
+    Ok((
+        StatusCode::OK,
+        Json(ApiResponse::success(
+            "Jika akun terdaftar dengan nomor WhatsApp aktif, kode OTP telah dikirim.",
+            data,
+        )),
+    ))
+}
+
+/// Verify OTP and reset account password, revoking all existing sessions.
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/reset-password",
+    tag = "Auth",
+    request_body = ResetPasswordRequest,
+    responses(
+        (status = 200, description = "Password reset successful", body = ApiResponse<EmptyData>),
+        (status = 400, description = "Invalid or expired OTP", body = crate::common::response::ApiErrorResponse),
+        (status = 422, description = "Validation failed", body = crate::common::response::ApiErrorResponse),
+        (status = 429, description = "Too many verification attempts", body = crate::common::response::ApiErrorResponse)
+    )
+)]
+pub async fn reset_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ResetPasswordRequest>,
+) -> Result<(StatusCode, Json<ApiResponse<EmptyData>>), AppError> {
+    let client_ip = extract_client_ip(&headers);
+    let id_key = service::normalize_reset_identifier_key(&req.identifier);
+    let mut redis_conn = state.redis.clone();
+
+    enforce_rate_limit(
+        &mut redis_conn,
+        "password_reset_verify_ip",
+        &client_ip,
+        state.config.password_reset_verify_rate_limit_max_requests,
+        state.config.password_reset_verify_rate_limit_window_seconds,
+    )
+    .await?;
+
+    enforce_rate_limit(
+        &mut redis_conn,
+        "password_reset_verify_id",
+        &id_key,
+        state.config.password_reset_verify_rate_limit_max_requests,
+        state.config.password_reset_verify_rate_limit_window_seconds,
+    )
+    .await?;
+
+    service::reset_password(&state, req).await?;
+    Ok((
+        StatusCode::OK,
+        Json(ApiResponse::success(
+            "Password berhasil diperbarui. Silakan masuk kembali.",
+            EmptyData {},
+        )),
     ))
 }

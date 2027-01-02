@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dekatin_mobile/features/auth/auth_shell.dart';
+import 'package:dekatin_mobile/features/auth/forgot_password_screen.dart';
 import 'package:dekatin_mobile/providers/auth_provider.dart';
 import 'package:dekatin_mobile/providers/core_providers.dart';
 
@@ -50,78 +51,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _showForgotPasswordSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AuthPalette.sheetBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AuthPalette.divider,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Center(
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AuthPalette.skyTop,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.lock_reset_rounded,
-                    color: AuthPalette.iconGreen,
-                    size: 26,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Bantuan Lupa Password',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AuthPalette.bodyFont,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AuthPalette.primaryInk,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Untuk saat ini pemulihan password belum tersedia langsung di aplikasi. '
-                'Silakan hubungi tim dukungan atau admin Dekat.in dengan menyertakan email terdaftar Anda.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AuthPalette.bodyFont,
-                  fontSize: 14,
-                  height: 1.45,
-                  color: AuthPalette.mutedInk,
-                ),
-              ),
-              const SizedBox(height: 20),
-              AuthPrimaryButton(
-                label: 'Mengerti',
-                isBusy: false,
-                onPressed: () => Navigator.of(sheetContext).pop(),
-              ),
-            ],
-          ),
-        ),
+  void _openForgotPassword() {
+    ref.read(authProvider.notifier).clearError();
+    final initial = _emailCtrl.text.trim();
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push('/forgot-password', extra: initial.isEmpty ? null : initial);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ForgotPasswordScreen(initialIdentifier: initial.isEmpty ? null : initial),
       ),
     );
   }
@@ -239,7 +180,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 Flexible(
                   child: TextButton(
-                    onPressed: _showForgotPasswordSheet,
+                    onPressed: _openForgotPassword,
                     style: TextButton.styleFrom(
                       foregroundColor: AuthPalette.primaryInk,
                       padding: const EdgeInsets.symmetric(

@@ -62,3 +62,42 @@ pub struct AuthResponse {
     pub token_type: String,
     pub expires_in: u64,
 }
+
+/// Request payload to dispatch a WhatsApp OTP for password recovery.
+#[derive(Debug, Clone, Deserialize, Validate, ToSchema)]
+pub struct ForgotPasswordRequest {
+    #[validate(length(
+        min = 3,
+        max = 255,
+        message = "Email or WhatsApp number must be between 3 and 255 characters"
+    ))]
+    pub identifier: String,
+}
+
+/// Generic anti-enumeration response returned by forgot-password.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ForgotPasswordResponse {
+    pub expires_in_seconds: u64,
+    pub cooldown_seconds: u64,
+}
+
+/// Request payload to verify OTP and set a new password.
+#[derive(Debug, Clone, Deserialize, Validate, ToSchema)]
+pub struct ResetPasswordRequest {
+    #[validate(length(
+        min = 3,
+        max = 255,
+        message = "Email or WhatsApp number must be between 3 and 255 characters"
+    ))]
+    pub identifier: String,
+
+    #[validate(length(min = 6, max = 6, message = "OTP code must be exactly 6 digits"))]
+    pub code: String,
+
+    #[validate(length(
+        min = 8,
+        max = 128,
+        message = "New password must be between 8 and 128 characters"
+    ))]
+    pub new_password: String,
+}

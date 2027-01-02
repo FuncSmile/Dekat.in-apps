@@ -9,7 +9,15 @@ use dekatin_backend::{build_app, init_tracing, websocket, workers};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
+    match dotenvy::dotenv() {
+        Ok(_) => {}
+        Err(dotenvy::Error::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => {
+            anyhow::bail!(
+                "failed to load .env file: {err} (hint: wrap values containing spaces in double quotes)"
+            );
+        }
+    }
 
     let config = Config::from_env().context("failed to load and validate configuration")?;
     init_tracing(&config);
@@ -17,6 +25,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(
         env = config.app_env.as_str(),
         version = env!("CARGO_PKG_VERSION"),
+        otp_provider = %config.otp_provider,
         "starting Dekat.in backend"
     );
 

@@ -94,4 +94,47 @@ class AuthRepository {
         .map((e) => RoleItem.fromJson(e as Map<String, dynamic>))
         .toList();
   }
+
+  Future<ForgotPasswordMeta> requestPasswordReset({
+    required String identifier,
+  }) async {
+    final data = await _api.requestData(
+      () => _api.dio.post<Map<String, dynamic>>(
+        '/auth/forgot-password',
+        data: {'identifier': identifier.trim()},
+      ),
+    );
+    final map = data as Map<String, dynamic>;
+    return ForgotPasswordMeta(
+      expiresInSeconds: (map['expires_in_seconds'] as num?)?.toInt() ?? 60,
+      cooldownSeconds: (map['cooldown_seconds'] as num?)?.toInt() ?? 60,
+    );
+  }
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _api.requestData(
+      () => _api.dio.post<Map<String, dynamic>>(
+        '/auth/reset-password',
+        data: {
+          'identifier': identifier.trim(),
+          'code': code.trim(),
+          'new_password': newPassword,
+        },
+      ),
+    );
+  }
+}
+
+class ForgotPasswordMeta {
+  const ForgotPasswordMeta({
+    required this.expiresInSeconds,
+    required this.cooldownSeconds,
+  });
+
+  final int expiresInSeconds;
+  final int cooldownSeconds;
 }
